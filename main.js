@@ -1,7 +1,12 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
 const MPVLauncher = require('./src/mpv-launcher');
 const MPVClient = require('./src/mpv-client');
+const {
+  buildVideoFileDialogOptions,
+  buildMPVDirectoryDialogOptions,
+  extractSelectedPath
+} = require('./src/file-dialog');
 
 let mpvProcess = null;
 let mpvClient = null;
@@ -46,6 +51,38 @@ app.on('window-all-closed', function () {
     mpvClient.disconnect();
   }
   if (process.platform !== 'darwin') app.quit();
+});
+
+async function showOpenDialogForEvent(event, options) {
+  const senderWindow = BrowserWindow.fromWebContents(event.sender);
+  if (senderWindow) {
+    return dialog.showOpenDialog(senderWindow, options);
+  }
+  return dialog.showOpenDialog(options);
+}
+
+ipcMain.handle('select-video-file', async (event) => {
+  try {
+    const result = await showOpenDialogForEvent(event, buildVideoFileDialogOptions());
+    return {
+      canceled: result.canceled,
+      path: extractSelectedPath(result)
+    };
+  } catch (error) {
+    return { canceled: true, path: null, error: error.message };
+  }
+});
+
+ipcMain.handle('select-mpv-directory', async (event) => {
+  try {
+    const result = await showOpenDialogForEvent(event, buildMPVDirectoryDialogOptions());
+    return {
+      canceled: result.canceled,
+      path: extractSelectedPath(result)
+    };
+  } catch (error) {
+    return { canceled: true, path: null, error: error.message };
+  }
 });
 
 ipcMain.handle('start-playback', async (event, mpvPath, videoPath) => {
