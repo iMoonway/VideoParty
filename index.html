@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VideoParty</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="container">
+    <h1>VideoParty</h1>
+    
+    <div class="form-group">
+      <label for="videoPath">影视文件路径（可选）</label>
+      <input type="text" id="videoPath" placeholder="留空则以 MPV 当前播放的影片为准">
+    </div>
+
+    <div class="form-group">
+      <label for="mpvPath">MPV 播放器路径 <span class="required">*</span></label>
+      <input type="text" id="mpvPath" placeholder="例如: D:\MPV\" required>
+    </div>
+
+    <button id="startPlay" class="btn-primary">启动播放</button>
+
+    <div id="status" class="status"></div>
+  </div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>
