@@ -18,7 +18,6 @@ function createWindow() {
   });
 
   mainWindow.loadFile('index.html');
-  mainWindow.webContents.openDevTools();
 
   const originalLog = console.log;
   const originalError = console.error;
