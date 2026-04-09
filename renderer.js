@@ -1,5 +1,7 @@
 const videoPathInput = document.getElementById('videoPath');
 const mpvPathInput = document.getElementById('mpvPath');
+const chooseVideoPathButton = document.getElementById('chooseVideoPath');
+const chooseMPVPathButton = document.getElementById('chooseMPVPath');
 const startPlayButton = document.getElementById('startPlay');
 const statusDiv = document.getElementById('status');
 
@@ -19,6 +21,30 @@ function clearStatus() {
   statusDiv.className = 'status';
   statusDiv.textContent = '';
 }
+
+chooseVideoPathButton.addEventListener('click', async () => {
+  try {
+    const result = await window.electronAPI.selectVideoFile();
+    if (result && !result.canceled && result.path) {
+      videoPathInput.value = result.path;
+      clearStatus();
+    }
+  } catch (error) {
+    showStatus(`选择文件失败: ${error.message}`, 'error');
+  }
+});
+
+chooseMPVPathButton.addEventListener('click', async () => {
+  try {
+    const result = await window.electronAPI.selectMPVDirectory();
+    if (result && !result.canceled && result.path) {
+      mpvPathInput.value = result.path;
+      clearStatus();
+    }
+  } catch (error) {
+    showStatus(`选择 MPV 目录失败: ${error.message}`, 'error');
+  }
+});
 
 startPlayButton.addEventListener('click', async () => {
   const videoPath = videoPathInput.value.trim();
