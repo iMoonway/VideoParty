@@ -39,8 +39,9 @@ class MPVClient {
       try {
         const response = JSON.parse(line);
         if (response.rid && this.pendingRequests.has(response.rid)) {
-          const { resolve, reject } = this.pendingRequests.get(response.rid);
+          const { resolve, reject, timeoutId } = this.pendingRequests.get(response.rid);
           this.pendingRequests.delete(response.rid);
+          clearTimeout(timeoutId);
 
           if (response.error) {
             reject(new Error(response.error));
@@ -61,7 +62,13 @@ class MPVClient {
       }
 
       const rid = ++this.requestId;
-      this.pendingRequests.set(rid, { resolve, reject });
+      const timeoutId = setTimeout(() => {
+        if (this.pendingRequests.has(rid)) {
+          this.pendingRequests.delete(rid);
+          reject(new Error('命令执行超时'));
+        }
+      }, 5000);
+      this.pendingRequests.set(rid, { resolve, reject, timeoutId });
 
       const request = JSON.stringify({
         command: command,
@@ -71,17 +78,14 @@ class MPVClient {
 
       this.socket.write(request, (err) => {
         if (err) {
-          this.pendingRequests.delete(rid);
+          if (this.pendingRequests.has(rid)) {
+            const pendingRequest = this.pendingRequests.get(rid);
+            clearTimeout(pendingRequest.timeoutId);
+            this.pendingRequests.delete(rid);
+          }
           reject(err);
         }
       });
-
-      setTimeout(() => {
-        if (this.pendingRequests.has(rid)) {
-          this.pendingRequests.delete(rid);
-          reject(new Error('命令执行超时'));
-        }
-      }, 5000);
     });
   }
 

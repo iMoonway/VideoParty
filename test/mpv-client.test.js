@@ -60,13 +60,15 @@ describe('MPVClient', () => {
         return true;
       });
 
-      client.loadFile('D:\\video.mp4');
+      const loadPromise = client.loadFile('D:\\video.mp4');
 
       const writtenData = client.socket.write.mock.calls[0][0];
       const parsed = JSON.parse(writtenData);
+      client.handleData(JSON.stringify({ rid: parsed.rid, data: null }) + '\n');
 
       expect(parsed.command).toBe('loadfile');
       expect(parsed.args).toContain('D:\\video.mp4');
+      await expect(loadPromise).resolves.toBeNull();
     });
 
     test('应该正确发送 get_property 命令', async () => {
@@ -75,13 +77,15 @@ describe('MPVClient', () => {
         return true;
       });
 
-      client.getProperty('media-title');
+      const propertyPromise = client.getProperty('media-title');
 
       const writtenData = client.socket.write.mock.calls[0][0];
       const parsed = JSON.parse(writtenData);
+      client.handleData(JSON.stringify({ rid: parsed.rid, data: 'demo-title' }) + '\n');
 
       expect(parsed.command).toBe('get_property');
       expect(parsed.args).toContain('media-title');
+      await expect(propertyPromise).resolves.toBe('demo-title');
     });
 
     test('应该在未连接时拒绝发送命令', async () => {
