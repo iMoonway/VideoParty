@@ -32,6 +32,19 @@
 #### `sendCommand(command: string, args?: Array): Promise<any>`
 发送 JSON IPC 命令到 MPV
 
+**请求格式:**
+```json
+{
+  "command": ["get_property", "media-title"],
+  "request_id": 1
+}
+```
+
+**响应匹配:**
+- 优先使用 `request_id` 关联请求与响应
+- 向后兼容 `rid`
+- `error: "success"` 视为成功
+
 **参数:**
 | 名称 | 类型 | 说明 |
 |------|------|------|

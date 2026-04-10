@@ -21,14 +21,15 @@
 ---
 
 ### `buildMPVDirectoryDialogOptions(): object`
-构建 MPV 目录系统选择窗口参数，用于 `dialog.showOpenDialog`。
+构建 MPV 路径系统选择窗口参数，用于 `dialog.showOpenDialog`。
 
 **返回:**
 ```javascript
 {
   title: string,
   buttonLabel: string,
-  properties: ['openDirectory']
+  properties: ['openDirectory', 'openFile'],
+  filters: Array<{ name: string, extensions: string[] }>
 }
 ```
 
