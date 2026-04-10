@@ -3,30 +3,49 @@ const path = require('path');
 const { spawn } = require('child_process');
 
 class MPVLauncher {
-  static validatePath(mpvPath) {
+  static resolveExecutablePath(mpvPath) {
     if (!mpvPath || typeof mpvPath !== 'string') {
-      return false;
+      return null;
     }
 
+    const normalizedPath = mpvPath.toLowerCase();
+    if (normalizedPath.endsWith('mpvnet.com') || normalizedPath.endsWith('mpvnet.exe')) {
+      return fs.existsSync(mpvPath) ? mpvPath : null;
+    }
+
+    const mpvComPath = path.join(mpvPath, 'mpvnet.com');
+    const mpvExePath = path.join(mpvPath, 'mpvnet.exe');
+
+    if (fs.existsSync(mpvComPath)) {
+      return mpvComPath;
+    }
+
+    if (fs.existsSync(mpvExePath)) {
+      return mpvExePath;
+    }
+
+    return null;
+  }
+
+  static validatePath(mpvPath) {
     try {
-      const mpvComPath = path.join(mpvPath, 'mpvnet.com');
-      const mpvExePath = path.join(mpvPath, 'mpvnet.exe');
-      return fs.existsSync(mpvComPath) || fs.existsSync(mpvExePath);
+      return Boolean(this.resolveExecutablePath(mpvPath));
     } catch (error) {
       return false;
     }
   }
 
   static buildMPVCommand(mpvPath, videoPath = null) {
-    const mpvComPath = path.join(mpvPath, 'mpvnet.com');
-    const mpvExePath = path.join(mpvPath, 'mpvnet.exe');
-    const mpvExecutable = fs.existsSync(mpvComPath) ? mpvComPath : mpvExePath;
+    const normalizedPath = (typeof mpvPath === 'string') ? mpvPath.toLowerCase() : '';
+    const isExecutablePath = normalizedPath.endsWith('mpvnet.com') || normalizedPath.endsWith('mpvnet.exe');
+    const mpvExecutable = this.resolveExecutablePath(mpvPath) || (isExecutablePath ? mpvPath : path.join(mpvPath, 'mpvnet.exe'));
 
     const pipeName = `\\\\.\\pipe\\mpvsocket-${Date.now()}`;
     const ipcServer = `--input-ipc-server=${pipeName}`;
 
     const args = [
       '--no-terminal',
+      '--pause=yes',
       ipcServer
     ];
 
@@ -36,8 +55,8 @@ class MPVLauncher {
 
     return {
       command: mpvExecutable,
-      args: args,
-      pipeName: pipeName
+      args,
+      pipeName
     };
   }
 

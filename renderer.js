@@ -4,6 +4,13 @@ const chooseVideoPathButton = document.getElementById('chooseVideoPath');
 const chooseMPVPathButton = document.getElementById('chooseMPVPath');
 const startPlayButton = document.getElementById('startPlay');
 const statusDiv = document.getElementById('status');
+const playbackNotificationDiv = document.getElementById('playbackNotification');
+const playbackTitleDiv = document.getElementById('playbackTitle');
+const playbackProgressDiv = document.getElementById('playbackProgress');
+
+const PLAYBACK_STATUS_REFRESH_INTERVAL = 3000;
+
+let playbackStatusTimer = null;
 
 window.electronAPI.onMainLog((type, message) => {
   console.log(`[Main Process] ${message}`);
@@ -20,6 +27,60 @@ function showStatus(message, type) {
 function clearStatus() {
   statusDiv.className = 'status';
   statusDiv.textContent = '';
+}
+
+function renderPlaybackStatus(status) {
+  if (!status) {
+    return;
+  }
+
+  playbackNotificationDiv.classList.add('active');
+  playbackNotificationDiv.classList.toggle('disconnected', status.connected === false);
+
+  playbackTitleDiv.textContent = `影片: ${status.displayTitle || '未知影片'}`;
+  playbackProgressDiv.textContent = status.progressText || '进度: --:-- / --:--';
+}
+
+function clearPlaybackStatus() {
+  playbackNotificationDiv.classList.remove('active');
+  playbackNotificationDiv.classList.remove('disconnected');
+  playbackTitleDiv.textContent = '影片: 未连接 MPV';
+  playbackProgressDiv.textContent = '进度: --:-- / --:--';
+}
+
+function stopPlaybackStatusPolling() {
+  if (playbackStatusTimer !== null) {
+    clearInterval(playbackStatusTimer);
+    playbackStatusTimer = null;
+  }
+}
+
+async function refreshPlaybackStatus() {
+  try {
+    const result = await window.electronAPI.getPlaybackStatus();
+    if (result && result.success && result.status) {
+      renderPlaybackStatus(result.status);
+      return;
+    }
+
+    renderPlaybackStatus({
+      connected: false,
+      displayTitle: '未连接 MPV',
+      progressText: '进度: --:-- / --:--'
+    });
+  } catch (error) {
+    renderPlaybackStatus({
+      connected: false,
+      displayTitle: '未连接 MPV',
+      progressText: '进度: --:-- / --:--'
+    });
+  }
+}
+
+function startPlaybackStatusPolling() {
+  stopPlaybackStatusPolling();
+  refreshPlaybackStatus();
+  playbackStatusTimer = setInterval(refreshPlaybackStatus, PLAYBACK_STATUS_REFRESH_INTERVAL);
 }
 
 chooseVideoPathButton.addEventListener('click', async () => {
@@ -51,6 +112,8 @@ startPlayButton.addEventListener('click', async () => {
   const mpvPath = mpvPathInput.value.trim();
 
   clearStatus();
+  stopPlaybackStatusPolling();
+  clearPlaybackStatus();
 
   if (!mpvPath) {
     showStatus('错误：MPV 播放器路径不能为空', 'error');
@@ -67,8 +130,10 @@ startPlayButton.addEventListener('click', async () => {
       showStatus(`启动失败: ${result.error}`, 'error');
     } else if (result.message) {
       showStatus(result.message, result.title ? 'success' : 'info');
+      startPlaybackStatusPolling();
     } else {
       showStatus('播放成功', 'success');
+      startPlaybackStatusPolling();
     }
   } catch (error) {
     showStatus(`发生错误: ${error.message}`, 'error');
@@ -76,4 +141,8 @@ startPlayButton.addEventListener('click', async () => {
     startPlayButton.disabled = false;
     startPlayButton.textContent = '启动播放';
   }
+});
+
+window.addEventListener('beforeunload', () => {
+  stopPlaybackStatusPolling();
 });

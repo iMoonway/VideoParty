@@ -19,14 +19,19 @@
     </div>
 
     <div class="form-group">
-      <label for="mpvPath">MPV 播放器路径 <span class="required">*</span></label>
+      <label for="mpvPath">MPV 路径（目录或可执行文件） <span class="required">*</span></label>
       <div class="path-picker">
-        <input type="text" id="mpvPath" placeholder="例如: D:\MPV\" required>
+        <input type="text" id="mpvPath" placeholder="可输入 MPV 目录或 mpvnet.com/mpvnet.exe" required>
         <button type="button" id="chooseMPVPath" class="btn-secondary">浏览...</button>
       </div>
     </div>
 
     <button id="startPlay" class="btn-primary">启动播放</button>
+
+    <div id="playbackNotification" class="playback-notification">
+      <div id="playbackTitle" class="playback-title">影片: 未连接 MPV</div>
+      <div id="playbackProgress" class="playback-progress">进度: --:-- / --:--</div>
+    </div>
 
     <div id="status" class="status"></div>
   </div>

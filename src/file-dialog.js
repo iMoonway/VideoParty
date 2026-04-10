@@ -20,9 +20,19 @@ function buildVideoFileDialogOptions() {
 
 function buildMPVDirectoryDialogOptions() {
   return {
-    title: '选择 MPV 播放器目录',
-    buttonLabel: '选择目录',
-    properties: ['openDirectory']
+    title: '选择 MPV 路径',
+    buttonLabel: '选择',
+    properties: ['openDirectory', 'openFile'],
+    filters: [
+      {
+        name: 'MPV 可执行文件',
+        extensions: ['exe', 'com']
+      },
+      {
+        name: '所有文件',
+        extensions: ['*']
+      }
+    ]
   };
 }
 

@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
 const MPVLauncher = require('./src/mpv-launcher');
 const MPVClient = require('./src/mpv-client');
+const { fetchPlaybackStatus } = require('./src/playback-status');
 const {
   buildVideoFileDialogOptions,
   buildMPVDirectoryDialogOptions,
@@ -88,7 +89,12 @@ ipcMain.handle('select-mpv-directory', async (event) => {
 ipcMain.handle('start-playback', async (event, mpvPath, videoPath) => {
   try {
     if (!MPVLauncher.validatePath(mpvPath)) {
-      return { success: false, error: 'MPV 路径无效或未找到 mpvnet.exe' };
+      return { success: false, error: 'MPV 路径无效或未找到 mpvnet.com/mpvnet.exe' };
+    }
+
+    if (mpvClient) {
+      mpvClient.disconnect();
+      mpvClient = null;
     }
 
     const { process: launchedProcess, pipeName } = await MPVLauncher.launch(mpvPath, videoPath);
@@ -130,5 +136,20 @@ ipcMain.handle('start-playback', async (event, mpvPath, videoPath) => {
     }
   } catch (error) {
     return { success: false, error: error.message };
+  }
+});
+
+ipcMain.handle('get-playback-status', async () => {
+  try {
+    const status = await fetchPlaybackStatus(mpvClient);
+    return {
+      success: true,
+      status
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error.message
+    };
   }
 });

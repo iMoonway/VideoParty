@@ -103,6 +103,36 @@ input[type="text"]:focus {
   background-color: #2471a3;
 }
 
+.playback-notification {
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  background-color: #f8fafc;
+  display: none;
+}
+
+.playback-notification.active {
+  display: block;
+}
+
+.playback-notification.disconnected {
+  border-color: #f59e0b;
+  background-color: #fffbeb;
+}
+
+.playback-title {
+  color: #1f2937;
+  font-weight: 600;
+  margin-bottom: 6px;
+  word-break: break-all;
+}
+
+.playback-progress {
+  color: #334155;
+  font-family: Consolas, 'Courier New', monospace;
+}
+
 .status {
   margin-top: 20px;
   padding: 10px;
