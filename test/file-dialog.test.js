@@ -1,3 +1,4 @@
+const path = require('path');
 const {
   buildVideoFileDialogOptions,
   buildMPVDirectoryDialogOptions,
@@ -18,28 +19,33 @@ describe('FileDialog', () => {
   });
 
   describe('buildMPVDirectoryDialogOptions', () => {
-    test('应该返回 MPV 目录选择对话框配置', () => {
+    test('应该返回 MPV 路径选择对话框配置', () => {
       const options = buildMPVDirectoryDialogOptions();
 
-      expect(options.properties).toEqual(['openDirectory']);
+      expect(options.properties).toEqual(['openDirectory', 'openFile']);
       expect(options.title).toContain('MPV');
+      expect(options.filters[0].extensions).toContain('exe');
+      expect(options.filters[0].extensions).toContain('com');
     });
   });
 
   describe('extractSelectedPath', () => {
     test('应该返回选中的首个路径', () => {
+      const firstSelectedPath = path.join('videos', 'movie.mp4');
+      const secondSelectedPath = path.join('videos', 'extra.mp4');
+
       const selectedPath = extractSelectedPath({
         canceled: false,
-        filePaths: ['D:\\Video\\movie.mp4', 'D:\\Video\\extra.mp4']
+        filePaths: [firstSelectedPath, secondSelectedPath]
       });
 
-      expect(selectedPath).toBe('D:\\Video\\movie.mp4');
+      expect(selectedPath).toBe(firstSelectedPath);
     });
 
     test('应该在取消选择时返回 null', () => {
       const selectedPath = extractSelectedPath({
         canceled: true,
-        filePaths: ['D:\\Video\\movie.mp4']
+        filePaths: [path.join('videos', 'movie.mp4')]
       });
 
       expect(selectedPath).toBeNull();

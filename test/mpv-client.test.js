@@ -1,3 +1,4 @@
+const path = require('path');
 const MPVClient = require('../src/mpv-client');
 
 jest.mock('net', () => {
@@ -54,24 +55,26 @@ describe('MPVClient', () => {
       await client.connect('127.0.0.1', 6666);
     });
 
-    test('应该正确发送 loadfile 命令', async () => {
+    test('应该按 MPV JSON IPC 格式发送 loadfile 命令', async () => {
       client.socket.write.mockImplementation((data, callback) => {
         if (callback) callback();
         return true;
       });
 
-      const loadPromise = client.loadFile('D:\\video.mp4');
+      const mediaFilePath = path.join('media', 'sample.mp4');
+      const loadPromise = client.loadFile(mediaFilePath);
 
       const writtenData = client.socket.write.mock.calls[0][0];
       const parsed = JSON.parse(writtenData);
-      client.handleData(JSON.stringify({ rid: parsed.rid, data: null }) + '\n');
+      client.handleData(JSON.stringify({ request_id: parsed.request_id, error: 'success', data: null }) + '\n');
 
-      expect(parsed.command).toBe('loadfile');
-      expect(parsed.args).toContain('D:\\video.mp4');
+      expect(parsed.command[0]).toBe('loadfile');
+      expect(parsed.command).toContain(mediaFilePath);
+      expect(typeof parsed.request_id).toBe('number');
       await expect(loadPromise).resolves.toBeNull();
     });
 
-    test('应该正确发送 get_property 命令', async () => {
+    test('应该按 MPV JSON IPC 格式发送 get_property 命令', async () => {
       client.socket.write.mockImplementation((data, callback) => {
         if (callback) callback();
         return true;
@@ -81,11 +84,45 @@ describe('MPVClient', () => {
 
       const writtenData = client.socket.write.mock.calls[0][0];
       const parsed = JSON.parse(writtenData);
-      client.handleData(JSON.stringify({ rid: parsed.rid, data: 'demo-title' }) + '\n');
+      client.handleData(JSON.stringify({ request_id: parsed.request_id, error: 'success', data: 'demo-title' }) + '\n');
 
-      expect(parsed.command).toBe('get_property');
-      expect(parsed.args).toContain('media-title');
+      expect(parsed.command[0]).toBe('get_property');
+      expect(parsed.command).toContain('media-title');
       await expect(propertyPromise).resolves.toBe('demo-title');
+    });
+
+    test('应该把 error=success 视为成功响应', async () => {
+      client.socket.write.mockImplementation((data, callback) => {
+        if (callback) callback();
+        return true;
+      });
+
+      const propertyPromise = client.getProperty('time-pos');
+
+      const writtenData = client.socket.write.mock.calls[0][0];
+      const parsed = JSON.parse(writtenData);
+      client.handleData(JSON.stringify({ request_id: parsed.request_id, error: 'success', data: 42.5 }) + '\n');
+
+      await expect(propertyPromise).resolves.toBe(42.5);
+    });
+
+    test('应该处理分片到达的 JSON IPC 响应', async () => {
+      client.socket.write.mockImplementation((data, callback) => {
+        if (callback) callback();
+        return true;
+      });
+
+      const propertyPromise = client.getProperty('duration');
+      const writtenData = client.socket.write.mock.calls[0][0];
+      const parsed = JSON.parse(writtenData);
+
+      const response = JSON.stringify({ request_id: parsed.request_id, error: 'success', data: 1800 });
+      const splitIndex = Math.floor(response.length / 2);
+
+      client.handleData(response.slice(0, splitIndex));
+      client.handleData(response.slice(splitIndex) + '\n');
+
+      await expect(propertyPromise).resolves.toBe(1800);
     });
 
     test('应该在未连接时拒绝发送命令', async () => {
