@@ -118,13 +118,63 @@
 
 ---
 
+## 同步服务端模块测试
+
+**文件:** `test/sync-server.test.js`
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| 35 | 指定端口启动监听 | port > 0, listening = true | ✅ PASS |
+| 36 | 客户端连接时触发 client-joined | clientId 为 number | ✅ PASS |
+| 37 | 客户端断开时触发 client-left | clientId 为 number | ✅ PASS |
+| 38 | 广播消息给其他客户端 | ws2 收到 ws1 的消息 | ✅ PASS |
+| 39 | ping 回复 pong | 返回 pong 消息 | ✅ PASS |
+| 40 | ping 不广播给其他客户端 | 其他客户端不收到 ping | ✅ PASS |
+| 41 | 追踪客户端数量 | 连接/断开后 count 正确 | ✅ PASS |
+| 42 | destroy 关闭所有连接 | listening = false | ✅ PASS |
+| 43 | 收到消息时触发 message 事件 | data 与发送内容一致 | ✅ PASS |
+
+---
+
+## 同步客户端模块测试
+
+**文件:** `test/sync-client.test.js`
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| 44 | 连接到同步服务端 | connected = true | ✅ PASS |
+| 45 | 断开与服务端的连接 | connected = false | ✅ PASS |
+| 46 | 服务端关闭时触发 disconnected | connected = false | ✅ PASS |
+| 47 | 发送消息到服务端 | 服务端收到消息 | ✅ PASS |
+| 48 | 接收服务端广播消息 | 收到其他客户端的消息 | ✅ PASS |
+| 49 | ping/pong 测量延迟 | latency >= 0 | ✅ PASS |
+| 50 | 已连接时拒绝重复连接 | 返回 false | ✅ PASS |
+| 51 | 未连接时 send 返回 false | 返回 false | ✅ PASS |
+
+---
+
+## 局域网发现模块测试
+
+**文件:** `test/lan-discovery.test.js`
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| 52 | 在指定端口开始广播 | broadcasting = true | ✅ PASS |
+| 53 | 收到广播时触发 peer-found | 包含 name/port/address | ✅ PASS |
+| 54 | 停止广播 | broadcasting = false | ✅ PASS |
+| 55 | 停止监听 | listening = false | ✅ PASS |
+| 56 | 广播消息包含必要字段 | magic/name/port/ts | ✅ PASS |
+| 57 | 忽略无效 magic 的消息 | 不触发 peer-found | ✅ PASS |
+
+---
+
 ## 测试结果汇总
 
 | 指标 | 数量 |
 |------|------|
-| 总测试数 | 34 |
-| 通过 | 34 |
+| 总测试数 | 57 |
+| 通过 | 57 |
 | 失败 | 0 |
 | 跳过 | 0 |
 
-**最后运行时间**: 2026-04-09
+**最后运行时间**: 2026-04-11
