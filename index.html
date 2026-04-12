@@ -5,17 +5,28 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>VideoParty</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles-synchro.css">
 </head>
 <body>
   <div class="container">
     <h1>VideoParty</h1>
-    
+
+    <div class="connection-mode-switch">
+      <button id="modeLAN" class="mode-btn active" data-mode="lan">局域网连接</button>
+      <button id="modeWebRTC" class="mode-btn" data-mode="webrtc">WebRTC 连接</button>
+    </div>
+
     <div class="form-group">
       <label for="videoPath">影视文件路径（可选）</label>
       <div class="path-picker">
         <input type="text" id="videoPath" placeholder="留空则以 MPV 当前播放的影片为准">
         <button type="button" id="chooseVideoPath" class="btn-secondary">浏览...</button>
       </div>
+    </div>
+
+    <div class="form-group">
+      <label for="syncAddress">连接 IP 地址（局域网模式下可选，观众填房主 IP）</label>
+      <input type="text" id="syncAddress" placeholder="例: 192.168.1.100 （留空则不同步）">
     </div>
 
     <div class="form-group">
@@ -26,12 +37,17 @@
       </div>
     </div>
 
-    <button id="startPlay" class="btn-primary">启动播放</button>
+    <div class="btn-group">
+      <button id="startPlay" class="btn-primary">连接并播放</button>
+      <button id="hostPlay" class="btn-accent">开启房间并播放</button>
+    </div>
 
     <div id="playbackNotification" class="playback-notification">
       <div id="playbackTitle" class="playback-title">影片: 未连接 MPV</div>
       <div id="playbackProgress" class="playback-progress">进度: --:-- / --:--</div>
     </div>
+
+    <div id="syncStatus" class="sync-status"></div>
 
     <div id="status" class="status"></div>
   </div>
