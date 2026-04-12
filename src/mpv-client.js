@@ -110,6 +110,14 @@ class MPVClient {
     return this.sendCommand('get_property', [propertyName]);
   }
 
+  async getMediaTitle() {
+    try {
+      return await this.getProperty('media-title');
+    } catch (error) {
+      return null;
+    }
+  }
+
   rejectAllPendingRequests(error) {
     for (const [requestId, pendingRequest] of this.pendingRequests.entries()) {
       clearTimeout(pendingRequest.timeoutId);
