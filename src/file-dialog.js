@@ -37,11 +37,7 @@ function buildMPVDirectoryDialogOptions() {
 }
 
 function extractSelectedPath(dialogResult) {
-  if (!dialogResult || dialogResult.canceled || !Array.isArray(dialogResult.filePaths)) {
-    return null;
-  }
-
-  if (dialogResult.filePaths.length === 0) {
+  if (!dialogResult || dialogResult.canceled || !Array.isArray(dialogResult.filePaths) || dialogResult.filePaths.length === 0) {
     return null;
   }
 

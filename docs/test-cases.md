@@ -24,6 +24,23 @@
 | 9 | 使用 --pause=yes 参数 | args 包含 --pause=yes | ✅ PASS |
 | 10 | 支持可执行文件路径 | command 为传入可执行文件 | ✅ PASS |
 
+### 测试组: resolveExecutablePath
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| 11 | 优先返回 mpvnet.com | com 优先于 exe | ✅ PASS |
+| 12 | 无 com 时返回 mpvnet.exe | 返回 exe 路径 | ✅ PASS |
+| 13 | 两个都不存在时返回 null | 返回 null | ✅ PASS |
+| 14 | 直接返回已验证的可执行文件路径 | 返回原路径 | ✅ PASS |
+
+### 测试组: Integration: launch (需 .env 配置)
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| 15 | 成功启动 MPV 进程并加载视频 | 进程启动, 管道可用 | ⏭ SKIP |
+| 16 | 成功启动 MPV 进程（无视频） | 进程启动, 管道可用 | ⏭ SKIP |
+| 17 | MPV 路径无效时拒绝 | 抛出 "MPV 路径无效" | ✅ PASS |
+
 ---
 
 ## MPV 客户端通信模块测试
@@ -34,23 +51,55 @@
 
 | 编号 | 测试名称 | 预期结果 | 状态 |
 |------|----------|----------|------|
-| 11 | 成功连接到指定端口 | Promise resolves | ✅ PASS |
+| 18 | 成功连接到指定端口 | Promise resolves | ✅ PASS |
+| 19 | 使用命名管道连接 | 使用 path 参数连接 | ✅ PASS |
+| 20 | 销毁旧连接再建立新连接 | 调用旧 socket.destroy() | ✅ PASS |
 
 ### 测试组: sendCommand
 
 | 编号 | 测试名称 | 预期结果 | 状态 |
 |------|----------|----------|------|
-| 12 | 按 MPV JSON IPC 发送 loadfile | `command` 为数组且包含 request_id | ✅ PASS |
-| 13 | 按 MPV JSON IPC 发送 get_property | `command` 为数组且响应可匹配 | ✅ PASS |
-| 14 | 接受 error=success 响应 | 返回 MPV data 字段 | ✅ PASS |
-| 15 | 处理分片 JSON 响应 | 分片拼接后正确解析 | ✅ PASS |
-| 16 | 未连接时拒绝发送命令 | 抛出 "未连接" 错误 | ✅ PASS |
+| 21 | 按 MPV JSON IPC 发送 loadfile | command 为数组且包含 request_id | ✅ PASS |
+| 22 | 按 MPV JSON IPC 发送 get_property | command 为数组且响应可匹配 | ✅ PASS |
+| 23 | 接受 error=success 响应 | 返回 MPV data 字段 | ✅ PASS |
+| 24 | 处理分片 JSON 响应 | 分片拼接后正确解析 | ✅ PASS |
+| 25 | 未连接时拒绝发送命令 | 抛出 "未连接" 错误 | ✅ PASS |
+| 26 | socket 写入失败时拒绝 | 抛出 EPIPE 错误 | ✅ PASS |
+| 27 | 处理非 success 错误响应 | 抛出 property unavailable 错误 | ✅ PASS |
 
 ### 测试组: disconnect
 
 | 编号 | 测试名称 | 预期结果 | 状态 |
 |------|----------|----------|------|
-| 17 | 正确断开连接 | 调用 socket.end() | ✅ PASS |
+| 28 | 正确断开连接 | 调用 socket.end() | ✅ PASS |
+| 29 | 清理 responseBuffer | responseBuffer 为空 | ✅ PASS |
+
+### 测试组: getMediaTitle
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| 30 | 返回媒体标题 | 返回 media-title 值 | ✅ PASS |
+| 31 | 获取失败时返回 null | 返回 null | ✅ PASS |
+
+### 测试组: socket close event
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| 32 | socket 关闭时拒绝所有 pending 请求 | 抛出 "MPV 连接已关闭" | ✅ PASS |
+
+---
+
+## MPV 客户端集成测试（真实 MPV 调用）
+
+**文件:** `test/mpv-client.integration.test.js`
+
+### 测试组: MPVClient Integration (.env)
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| 33 | 通过命名管道连接真实 MPV 实例并读取属性 | duration >= 0 | ⏭ SKIP |
+| 34 | 通过 getMediaTitle 获取标题 | title 为非空字符串 | ⏭ SKIP |
+| 35 | 通过 loadFile 加载新视频 | title 为非空字符串 | ⏭ SKIP |
 
 ---
 
@@ -62,22 +111,22 @@
 
 | 编号 | 测试名称 | 预期结果 | 状态 |
 |------|----------|----------|------|
-| 18 | 返回视频文件选择对话框配置 | 包含 openFile 与视频扩展名过滤器 | ✅ PASS |
+| 36 | 返回视频文件选择对话框配置 | 包含 openFile 与视频扩展名过滤器 | ✅ PASS |
 
 ### 测试组: buildMPVDirectoryDialogOptions
 
 | 编号 | 测试名称 | 预期结果 | 状态 |
 |------|----------|----------|------|
-| 19 | 返回 MPV 路径选择对话框配置 | 包含 openDirectory/openFile 与可执行文件过滤器 | ✅ PASS |
+| 37 | 返回 MPV 路径选择对话框配置 | 包含 openDirectory/openFile 与可执行文件过滤器 | ✅ PASS |
 
 ### 测试组: extractSelectedPath
 
 | 编号 | 测试名称 | 预期结果 | 状态 |
 |------|----------|----------|------|
-| 20 | 返回首个选中路径 | 返回 filePaths[0] | ✅ PASS |
-| 21 | 取消选择时返回 null | 返回 null | ✅ PASS |
-| 22 | 空路径数组返回 null | 返回 null | ✅ PASS |
-| 23 | 非法输入返回 null | 返回 null | ✅ PASS |
+| 38 | 返回首个选中路径 | 返回 filePaths[0] | ✅ PASS |
+| 39 | 取消选择时返回 null | 返回 null | ✅ PASS |
+| 40 | 空路径数组返回 null | 返回 null | ✅ PASS |
+| 41 | 非法输入返回 null | 返回 null | ✅ PASS |
 
 ---
 
@@ -89,32 +138,105 @@
 
 | 编号 | 测试名称 | 预期结果 | 状态 |
 |------|----------|----------|------|
-| 24 | 秒数格式化为 MM:SS | `65` 输出 `01:05` | ✅ PASS |
-| 25 | 超过一小时格式化为 HH:MM:SS | `3661` 输出 `01:01:01` | ✅ PASS |
-| 26 | 非法输入返回占位符 | 返回 `--:--` | ✅ PASS |
+| 42 | 秒数格式化为 MM:SS | 65 输出 01:05 | ✅ PASS |
+| 43 | 超过一小时格式化为 HH:MM:SS | 3661 输出 01:01:01 | ✅ PASS |
+| 44 | 非法输入返回占位符 | 返回 --:-- | ✅ PASS |
 
 ### 测试组: buildProgressText
 
 | 编号 | 测试名称 | 预期结果 | 状态 |
 |------|----------|----------|------|
-| 27 | 有总时长时显示百分比 | 输出包含 `(xx%)` | ✅ PASS |
-| 28 | 无总时长时隐藏百分比 | 输出 `进度: xx / --:--` | ✅ PASS |
+| 45 | 有总时长时显示百分比 | 输出包含 (xx%) | ✅ PASS |
+| 46 | 无总时长时隐藏百分比 | 输出 进度: xx / --:-- | ✅ PASS |
 
 ### 测试组: normalizePlaybackStatus
 
 | 编号 | 测试名称 | 预期结果 | 状态 |
 |------|----------|----------|------|
-| 29 | 标准化标题和进度字段 | 标题去空白，进度格式正确 | ✅ PASS |
-| 30 | 缺少标题时使用默认文案 | displayTitle 为 `未知影片` | ✅ PASS |
+| 47 | 标准化标题和进度字段 | 标题去空白，进度格式正确 | ✅ PASS |
+| 48 | 缺少标题时使用默认文案 | displayTitle 为 未知影片 | ✅ PASS |
 
 ### 测试组: fetchPlaybackStatus
 
 | 编号 | 测试名称 | 预期结果 | 状态 |
 |------|----------|----------|------|
-| 31 | 客户端不可用时返回未连接状态 | connected 为 false | ✅ PASS |
-| 32 | 从客户端读取标题和进度 | 查询媒体与进度属性 | ✅ PASS |
-| 33 | media-title 缺失时回退到 filename | displayTitle 使用 filename | ✅ PASS |
-| 34 | 属性读取失败时降级为空值 | 进度显示占位符 | ✅ PASS |
+| 49 | 客户端不可用时返回未连接状态 | connected 为 false | ✅ PASS |
+| 50 | 从客户端读取标题和进度 | 查询媒体与进度属性 | ✅ PASS |
+| 51 | media-title 缺失时回退到 filename | displayTitle 使用 filename | ✅ PASS |
+| 52 | 属性读取失败时降级为空值 | 进度显示占位符 | ✅ PASS |
+
+---
+
+## 同步服务端模块测试
+
+**文件:** `test/sync-server.test.js`
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| 53 | 指定端口启动监听 | port > 0, listening = true | ✅ PASS |
+| 54 | 客户端连接时触发 client-joined | clientId 为 number | ✅ PASS |
+| 55 | 客户端断开时触发 client-left | clientId 为 number | ✅ PASS |
+| 56 | 广播消息给其他客户端 | ws2 收到 ws1 的消息 | ✅ PASS |
+| 57 | ping 回复 pong | 返回 pong 消息 | ✅ PASS |
+| 58 | ping 不广播给其他客户端 | 其他客户端不收到 ping | ✅ PASS |
+| 59 | 追踪客户端数量 | 连接/断开后 count 正确 | ✅ PASS |
+| 60 | destroy 关闭所有连接 | listening = false | ✅ PASS |
+| 61 | 收到消息时触发 message 事件 | data 与发送内容一致 | ✅ PASS |
+
+---
+
+## 同步客户端模块测试
+
+**文件:** `test/sync-client.test.js`
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| 62 | 连接到同步服务端 | connected = true | ✅ PASS |
+| 63 | 断开与服务端的连接 | connected = false | ✅ PASS |
+| 64 | 服务端关闭时触发 disconnected | connected = false | ✅ PASS |
+| 65 | 发送消息到服务端 | 服务端收到消息 | ✅ PASS |
+| 66 | 接收服务端广播消息 | 收到其他客户端的消息 | ✅ PASS |
+| 67 | ping/pong 测量延迟 | latency >= 0 | ✅ PASS |
+| 68 | 已连接时拒绝重复连接 | 返回 false | ✅ PASS |
+| 69 | 未连接时 send 返回 false | 返回 false | ✅ PASS |
+
+---
+
+## 局域网发现模块测试
+
+**文件:** `test/lan-discovery.test.js`
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| 70 | 在指定端口开始广播 | broadcasting = true | ✅ PASS |
+| 71 | 收到广播时触发 peer-found | 包含 name/port/address | ✅ PASS |
+| 72 | 停止广播 | broadcasting = false | ✅ PASS |
+| 73 | 停止监听 | listening = false | ✅ PASS |
+| 74 | 广播消息包含必要字段 | magic/name/port/ts | ✅ PASS |
+| 75 | 忽略无效 magic 的消息 | 不触发 peer-found | ✅ PASS |
+
+---
+
+## 集成测试运行方式
+
+集成测试通过读取项目根目录的 `.env` 文件获取真实 MPV 路径和视频路径，未配置时自动跳过。
+
+`.env` 文件格式（复制 `.env.example` 为 `.env` 后填写）：
+
+```
+TEST_MPV_PATH = "你的mpv.net路径"
+TEST_VIDEO_PATH = "你的测试视频路径"
+```
+
+环境变量优先级高于 `.env` 文件。
+
+```bash
+# 仅运行单元测试（集成测试自动跳过）
+npm test
+
+# 运行集成测试
+npm test -- --testPathPattern="integration"
+```
 
 ---
 
@@ -122,9 +244,9 @@
 
 | 指标 | 数量 |
 |------|------|
-| 总测试数 | 34 |
-| 通过 | 34 |
+| 总测试数 | 75 |
+| 通过 | 69 |
 | 失败 | 0 |
-| 跳过 | 0 |
+| 跳过 | 6 (集成测试需 .env 配置) |
 
-**最后运行时间**: 2026-04-09
+**最后运行时间**: 2026-04-12

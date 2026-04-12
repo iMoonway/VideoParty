@@ -8,14 +8,19 @@ const {
   buildMPVDirectoryDialogOptions,
   extractSelectedPath
 } = require('./src/file-dialog');
+const SyncServer = require('./src/sync-server');
+const SyncClient = require('./src/sync-client');
 
 let mpvProcess = null;
 let mpvClient = null;
+let syncServer = null;
+let syncClient = null;
+let mainWindow = null;
 
 function createWindow() {
-  const mainWindow = new BrowserWindow({
+  mainWindow = new BrowserWindow({
     width: 800,
-    height: 600,
+    height: 650,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -30,12 +35,16 @@ function createWindow() {
 
   console.log = function(...args) {
     originalLog.apply(console, args);
-    mainWindow.webContents.send('main-log', 'log', args.join(' '));
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('main-log', 'log', args.join(' '));
+    }
   };
 
   console.error = function(...args) {
     originalError.apply(console, args);
-    mainWindow.webContents.send('main-log', 'error', args.join(' '));
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('main-log', 'error', args.join(' '));
+    }
   };
 }
 
@@ -48,11 +57,69 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', function () {
+  cleanupSync();
   if (mpvClient) {
     mpvClient.disconnect();
   }
   if (process.platform !== 'darwin') app.quit();
 });
+
+function cleanupSync() {
+  if (syncClient) {
+    syncClient.disconnect();
+    syncClient = null;
+  }
+  if (syncServer) {
+    syncServer.destroy();
+    syncServer = null;
+  }
+}
+
+function sendSyncStatus(status) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('sync-status', status);
+  }
+}
+
+function startSyncBroadcast() {
+  if (!syncServer || !mpvClient) return;
+
+  const interval = setInterval(async () => {
+    if (!syncServer || !mpvClient) {
+      clearInterval(interval);
+      return;
+    }
+
+    try {
+      const [timePos, paused, duration] = await Promise.all([
+        mpvClient.getProperty('time-pos').catch(() => null),
+        mpvClient.getProperty('pause').catch(() => null),
+        mpvClient.getProperty('duration').catch(() => null)
+      ]);
+
+      syncServer.broadcast({
+        type: 'sync',
+        timePos,
+        paused,
+        duration,
+        ts: Date.now()
+      });
+    } catch {}
+  }, 1000);
+}
+
+function applySyncFromHost(data) {
+  if (!mpvClient || !data) return;
+
+  try {
+    if (typeof data.timePos === 'number') {
+      mpvClient.sendCommand('seek', [data.timePos, 'absolute']);
+    }
+    if (typeof data.paused === 'boolean') {
+      mpvClient.sendCommand('set_property', ['pause', data.paused]);
+    }
+  } catch {}
+}
 
 async function showOpenDialogForEvent(event, options) {
   const senderWindow = BrowserWindow.fromWebContents(event.sender);
@@ -60,6 +127,43 @@ async function showOpenDialogForEvent(event, options) {
     return dialog.showOpenDialog(senderWindow, options);
   }
   return dialog.showOpenDialog(options);
+}
+
+async function launchMPV(mpvPath, videoPath) {
+  if (!MPVLauncher.validatePath(mpvPath)) {
+    return { success: false, error: 'MPV 路径无效或未找到 mpvnet.com/mpvnet.exe' };
+  }
+
+  if (mpvClient) {
+    mpvClient.disconnect();
+    mpvClient = null;
+  }
+
+  const { process: launchedProcess, pipeName } = await MPVLauncher.launch(mpvPath, videoPath);
+  mpvProcess = launchedProcess;
+
+  mpvClient = new MPVClient();
+
+  let connected = false;
+  const maxRetries = 5;
+  for (let i = 0; i < maxRetries; i++) {
+    try {
+      await mpvClient.connect('127.0.0.1', pipeName);
+      connected = true;
+      break;
+    } catch (error) {
+      if (i < maxRetries - 1) {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+      }
+    }
+  }
+
+  if (!connected) {
+    return { success: false, error: '无法连接到 MPV，请检查 MPV 是否正常启动' };
+  }
+
+  const title = await mpvClient.getMediaTitle();
+  return { success: true, title };
 }
 
 ipcMain.handle('select-video-file', async (event) => {
@@ -88,55 +192,108 @@ ipcMain.handle('select-mpv-directory', async (event) => {
 
 ipcMain.handle('start-playback', async (event, mpvPath, videoPath) => {
   try {
-    if (!MPVLauncher.validatePath(mpvPath)) {
-      return { success: false, error: 'MPV 路径无效或未找到 mpvnet.com/mpvnet.exe' };
-    }
+    const result = await launchMPV(mpvPath, videoPath);
+    if (!result.success) return result;
 
-    if (mpvClient) {
-      mpvClient.disconnect();
-      mpvClient = null;
-    }
-
-    const { process: launchedProcess, pipeName } = await MPVLauncher.launch(mpvPath, videoPath);
-    mpvProcess = launchedProcess;
-
-    mpvClient = new MPVClient();
-
-    let connected = false;
-    const maxRetries = 5;
-    for (let i = 0; i < maxRetries; i++) {
-      try {
-        await mpvClient.connect('127.0.0.1', pipeName);
-        connected = true;
-        break;
-      } catch (error) {
-        if (i < maxRetries - 1) {
-          await new Promise(resolve => setTimeout(resolve, 1000));
-        }
-      }
-    }
-
-    if (!connected) {
-      return { success: false, error: '无法连接到 MPV，请检查 MPV 是否正常启动' };
-    }
-
-    const title = await mpvClient.getMediaTitle();
-    if (videoPath) {
-      return {
-        success: true,
-        title: title,
-        message: title ? `播放成功: ${title}` : '播放成功'
-      };
-    } else {
-      return {
-        success: true,
-        title: title,
-        message: title ? `当前播放: ${title}` : 'MPV 当前未播放任何媒体'
-      };
-    }
+    return {
+      success: true,
+      title: result.title,
+      message: result.title ? `播放成功: ${result.title}` : '播放成功'
+    };
   } catch (error) {
     return { success: false, error: error.message };
   }
+});
+
+ipcMain.handle('host-room', async (event, mpvPath, videoPath) => {
+  try {
+    const mpvResult = await launchMPV(mpvPath, videoPath);
+    if (!mpvResult.success) return mpvResult;
+
+    cleanupSync();
+
+    syncServer = new SyncServer({ port: 0 });
+    await new Promise((resolve) => {
+      syncServer.start(resolve);
+    });
+
+    syncServer.on('client-joined', () => {
+      sendSyncStatus({
+        role: 'host',
+        port: syncServer.port,
+        clients: syncServer.clientCount
+      });
+    });
+
+    syncServer.on('client-left', () => {
+      sendSyncStatus({
+        role: 'host',
+        port: syncServer.port,
+        clients: syncServer.clientCount
+      });
+    });
+
+    startSyncBroadcast();
+
+    const titleMsg = mpvResult.title ? `播放成功: ${mpvResult.title}` : '播放成功';
+    return {
+      success: true,
+      title: mpvResult.title,
+      message: `${titleMsg} | 房间已开启，端口: ${syncServer.port}`
+    };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+});
+
+ipcMain.handle('join-room', async (event, mpvPath, videoPath, hostAddress) => {
+  try {
+    if (!hostAddress) {
+      return { success: false, error: '请输入房主 IP 地址' };
+    }
+
+    const mpvResult = await launchMPV(mpvPath, videoPath);
+    if (!mpvResult.success) return mpvResult;
+
+    cleanupSync();
+
+    syncClient = new SyncClient();
+
+    const [host, portStr] = hostAddress.split(':');
+    const port = portStr ? parseInt(portStr, 10) : 9876;
+
+    await new Promise((resolve, reject) => {
+      syncClient.connect(host, port, resolve);
+      syncClient.on('disconnected', () => {
+        sendSyncStatus({ role: 'none', message: '与房主的连接已断开' });
+      });
+      setTimeout(() => reject(new Error('连接房主超时')), 5000);
+    });
+
+    syncClient.on('message', (data) => {
+      if (data.type === 'sync') {
+        applySyncFromHost(data);
+      }
+    });
+
+    sendSyncStatus({ role: 'client', host: `${host}:${port}` });
+
+    const titleMsg = mpvResult.title ? `播放成功: ${mpvResult.title}` : '播放成功';
+    return {
+      success: true,
+      title: mpvResult.title,
+      message: `${titleMsg} | 已连接到 ${host}:${port}`,
+      syncRole: 'client'
+    };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+});
+
+ipcMain.handle('stop-sync', async () => {
+  cleanupSync();
+  sendSyncStatus({ role: 'none', message: '' });
+  return { success: true };
 });
 
 ipcMain.handle('get-playback-status', async () => {

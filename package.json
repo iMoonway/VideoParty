@@ -24,5 +24,8 @@
     "testMatch": [
       "**/test/**/*.test.js"
     ]
+  },
+  "dependencies": {
+    "ws": "^8.20.0"
   }
 }
