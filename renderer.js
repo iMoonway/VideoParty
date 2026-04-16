@@ -29,6 +29,16 @@ window.electronAPI.onMainLog((type, message) => {
 
 window.electronAPI.onSyncStatus((status) => {
   renderSyncStatus(status);
+
+  if (status && status.role === 'none' && status.message) {
+    showStatus(status.message, 'info');
+  }
+
+  if (status && status.role === 'none' && (isHosting || isJoined)) {
+    stopPlaybackStatusPolling();
+    clearPlaybackStatus();
+    resetButtonStates();
+  }
 });
 
 function showStatus(message, type) {
@@ -44,19 +54,20 @@ function clearStatus() {
 function renderSyncStatus(status) {
   if (!status) return;
 
-  syncStatusDiv.classList.add('active');
-
   if (status.role === 'host') {
+    syncStatusDiv.classList.add('active');
     syncStatusDiv.classList.add('host');
     syncStatusDiv.classList.remove('client');
     syncStatusDiv.textContent = `房主模式 | 端口: ${status.port} | 在线: ${status.clients}`;
   } else if (status.role === 'client') {
+    syncStatusDiv.classList.add('active');
     syncStatusDiv.classList.add('client');
     syncStatusDiv.classList.remove('host');
     syncStatusDiv.textContent = `观众模式 | 已连接到 ${status.host}`;
   } else {
+    syncStatusDiv.classList.remove('active');
     syncStatusDiv.classList.remove('host', 'client');
-    syncStatusDiv.textContent = status.message || '';
+    syncStatusDiv.textContent = '';
   }
 }
 
@@ -241,6 +252,30 @@ hostPlayButton.addEventListener('click', async () => {
   const mpvPath = mpvPathInput.value.trim();
 
   clearStatus();
+
+  if (isHosting) {
+    try {
+      setButtonStates(null, '关闭中...', true, true);
+
+      const result = await window.electronAPI.closeRoom();
+
+      if (!result.success) {
+        showStatus(`关闭房间失败: ${result.error}`, 'error');
+        setButtonStates('连接并播放', '关闭房间', false, false);
+        return;
+      }
+
+      stopPlaybackStatusPolling();
+      clearPlaybackStatus();
+      showStatus(result.message || '房间已关闭', 'info');
+      resetButtonStates();
+    } catch (error) {
+      showStatus(`发生错误: ${error.message}`, 'error');
+      setButtonStates('连接并播放', '关闭房间', false, false);
+    }
+    return;
+  }
+
   stopPlaybackStatusPolling();
   clearPlaybackStatus();
 

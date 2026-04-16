@@ -132,4 +132,35 @@ describeIf('MPVClient Integration (.env)', () => {
     const title = await client.getMediaTitle();
     expect(typeof title).toBe('string');
   }, 60000);
+
+  test('应该在播放完成后暂停而不是自动播放下一个', async () => {
+    const launchResult = await launchWithPipeVerification(TEST_MPV_PATH, TEST_VIDEO_PATH);
+
+    await connectWithRetry(launchResult.pipeName);
+
+    await client.sendCommand('set_property', ['keep-open', 'yes']);
+    const keepOpen = await client.getProperty('keep-open');
+    expect(keepOpen === 'yes' || keepOpen === true).toBe(true);
+
+    const duration = await client.getProperty('duration');
+    if (typeof duration !== 'number' || duration <= 0) {
+      return;
+    }
+
+    const seekPosition = Math.max(0, duration - 2);
+    await client.sendCommand('seek', [seekPosition, 'absolute']);
+
+    await client.sendCommand('set_property', ['pause', false]);
+
+    await new Promise(r => setTimeout(r, Math.min(10000, (duration + 3) * 1000)));
+
+    const paused = await client.getProperty('pause');
+    const playlistCount = await client.getProperty('playlist-count').catch(() => 1);
+    const timePos = await client.getProperty('time-pos');
+
+    expect(paused).toBe(true);
+    expect(playlistCount).toBeLessThanOrEqual(1);
+    expect(typeof timePos).toBe('number');
+    expect(timePos).toBeGreaterThanOrEqual(seekPosition - 1);
+  }, 120000);
 });

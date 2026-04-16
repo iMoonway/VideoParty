@@ -22,6 +22,11 @@
 | 7 | 正确处理无视频文件 | 包含 IPC 参数 | ✅ PASS |
 | 8 | 使用 --no-terminal 参数 | args 包含 --no-terminal | ✅ PASS |
 | 9 | 使用 --pause=yes 参数 | args 包含 --pause=yes | ✅ PASS |
+| 10a | 使用 --keep-open=yes 参数 | args 包含 --keep-open=yes | ✅ PASS |
+| 10b | 使用 --keep-open-pause=yes 参数 | args 包含 --keep-open-pause=yes | ✅ PASS |
+| 10c | 使用 --auto-load-folder=no 参数 | args 包含 --auto-load-folder=no | ✅ PASS |
+| 10d | 目录同时存在 com/exe 时优先 exe | command 为 mpvnet.exe | ✅ PASS |
+| 10e | 传入 com 路径且同目录有 exe 时优先 exe | command 为 mpvnet.exe | ✅ PASS |
 | 10 | 支持可执行文件路径 | command 为传入可执行文件 | ✅ PASS |
 
 ### 测试组: resolveExecutablePath
@@ -32,6 +37,14 @@
 | 12 | 无 com 时返回 mpvnet.exe | 返回 exe 路径 | ✅ PASS |
 | 13 | 两个都不存在时返回 null | 返回 null | ✅ PASS |
 | 14 | 直接返回已验证的可执行文件路径 | 返回原路径 | ✅ PASS |
+
+### 测试组: terminate
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| 14a | 进程退出后返回 true | kill 后收到 exit，返回 true | ✅ PASS |
+| 14b | 进程已退出时直接返回 true | 不再调用 kill | ✅ PASS |
+| 14c | 进程句柄无效时返回 false | 返回 false | ✅ PASS |
 
 ### 测试组: Integration: launch (需 .env 配置)
 
@@ -100,6 +113,7 @@
 | 33 | 通过命名管道连接真实 MPV 实例并读取属性 | duration >= 0 | ⏭ SKIP |
 | 34 | 通过 getMediaTitle 获取标题 | title 为非空字符串 | ⏭ SKIP |
 | 35 | 通过 loadFile 加载新视频 | title 为非空字符串 | ⏭ SKIP |
+| 35a | 播放完成后暂停而非自动播放下一个 | pause=true 且 playlist-count<=1 | ⏭ SKIP |
 
 ---
 
@@ -217,6 +231,18 @@
 
 ---
 
+## 渲染层房间按钮逻辑测试
+
+**文件:** `test/renderer-host-room.test.js`
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| 76 | 房主第二次点击关闭按钮时不再重复开启 MPV | 调用 closeRoom，不再调用 hostRoom | ✅ PASS |
+| 77 | MPV 关闭通知后按钮文案及时恢复 | host 按钮恢复为“开启房间并播放” | ✅ PASS |
+| 78 | role=none 时不在同步状态区重复显示消息 | 同步状态区为空，状态栏显示消息 | ✅ PASS |
+
+---
+
 ## 集成测试运行方式
 
 集成测试通过读取项目根目录的 `.env` 文件获取真实 MPV 路径和视频路径，未配置时自动跳过。
@@ -244,9 +270,9 @@ npm test -- --testPathPattern="integration"
 
 | 指标 | 数量 |
 |------|------|
-| 总测试数 | 75 |
-| 通过 | 69 |
+| 总测试数 | 87 |
+| 通过 | 84 |
 | 失败 | 0 |
-| 跳过 | 6 (集成测试需 .env 配置) |
+| 跳过 | 3 (集成测试需 .env 配置) |
 
-**最后运行时间**: 2026-04-12
+**最后运行时间**: 2026-04-16

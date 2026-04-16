@@ -1,5 +1,6 @@
 const path = require('path');
 const fs = require('fs');
+const EventEmitter = require('events');
 const MPVLauncher = require('../src/mpv-launcher');
 
 function loadEnvConfig() {
@@ -129,6 +130,30 @@ describe('MPVLauncher', () => {
       expect(cmd.args).toContain('--pause=yes');
     });
 
+    test('应该使用 --keep-open=yes 参数以在播放完成后暂停', () => {
+      const mpvDirPath = path.join('mock-tools', 'mpv');
+
+      const cmd = MPVLauncher.buildMPVCommand(mpvDirPath);
+
+      expect(cmd.args).toContain('--keep-open=yes');
+    });
+
+    test('应该使用 --keep-open-pause=yes 参数以在播放结束后保持暂停状态', () => {
+      const mpvDirPath = path.join('mock-tools', 'mpv');
+
+      const cmd = MPVLauncher.buildMPVCommand(mpvDirPath);
+
+      expect(cmd.args).toContain('--keep-open-pause=yes');
+    });
+
+    test('应该使用 --auto-load-folder=no 参数以禁用自动加载同目录文件', () => {
+      const mpvDirPath = path.join('mock-tools', 'mpv');
+
+      const cmd = MPVLauncher.buildMPVCommand(mpvDirPath);
+
+      expect(cmd.args).toContain('--auto-load-folder=no');
+    });
+
     test('应该支持直接传入 mpvnet 可执行文件路径', () => {
       const mpvExecutablePath = path.join('mock-tools', 'mpv', 'mpvnet.exe');
       const existsSyncSpy = jest.spyOn(fs, 'existsSync').mockImplementation((targetPath) => targetPath === mpvExecutablePath);
@@ -136,6 +161,33 @@ describe('MPVLauncher', () => {
       const cmd = MPVLauncher.buildMPVCommand(mpvExecutablePath);
 
       expect(cmd.command).toBe(mpvExecutablePath);
+      existsSyncSpy.mockRestore();
+    });
+
+    test('目录同时存在 com/exe 时应优先使用 mpvnet.exe 启动', () => {
+      const mpvDirPath = path.join('mock-tools', 'mpv');
+      const mpvExePath = path.join(mpvDirPath, 'mpvnet.exe');
+      const mpvComPath = path.join(mpvDirPath, 'mpvnet.com');
+      const existsSyncSpy = jest.spyOn(fs, 'existsSync').mockImplementation((targetPath) => {
+        return targetPath === mpvExePath || targetPath === mpvComPath;
+      });
+
+      const cmd = MPVLauncher.buildMPVCommand(mpvDirPath);
+
+      expect(cmd.command).toBe(mpvExePath);
+      existsSyncSpy.mockRestore();
+    });
+
+    test('传入 mpvnet.com 时若同目录存在 exe 应切换为 exe 启动', () => {
+      const mpvComPath = path.join('mock-tools', 'mpv', 'mpvnet.com');
+      const mpvExePath = path.join('mock-tools', 'mpv', 'mpvnet.exe');
+      const existsSyncSpy = jest.spyOn(fs, 'existsSync').mockImplementation((targetPath) => {
+        return targetPath === mpvComPath || targetPath === mpvExePath;
+      });
+
+      const cmd = MPVLauncher.buildMPVCommand(mpvComPath);
+
+      expect(cmd.command).toBe(mpvExePath);
       existsSyncSpy.mockRestore();
     });
   });
@@ -179,6 +231,37 @@ describe('MPVLauncher', () => {
       existsSyncSpy.mockImplementation((targetPath) => targetPath === mpvExePath);
 
       expect(MPVLauncher.resolveExecutablePath(mpvExePath)).toBe(mpvExePath);
+    });
+  });
+
+  describe('terminate', () => {
+    test('应该在进程退出后返回 true', async () => {
+      const processHandle = new EventEmitter();
+      processHandle.killed = false;
+      processHandle.exitCode = null;
+      processHandle.kill = jest.fn(() => {
+        processHandle.killed = true;
+        setImmediate(() => {
+          processHandle.emit('exit', 0, null);
+        });
+      });
+
+      await expect(MPVLauncher.terminate(processHandle, 50)).resolves.toBe(true);
+      expect(processHandle.kill).toHaveBeenCalledTimes(1);
+    });
+
+    test('应该在进程已退出时直接返回 true', async () => {
+      const processHandle = new EventEmitter();
+      processHandle.killed = false;
+      processHandle.exitCode = 0;
+      processHandle.kill = jest.fn();
+
+      await expect(MPVLauncher.terminate(processHandle, 50)).resolves.toBe(true);
+      expect(processHandle.kill).not.toHaveBeenCalled();
+    });
+
+    test('应该在无效进程句柄时返回 false', async () => {
+      await expect(MPVLauncher.terminate(null, 50)).resolves.toBe(false);
     });
   });
 

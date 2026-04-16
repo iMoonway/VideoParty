@@ -16,6 +16,25 @@ let mpvClient = null;
 let syncServer = null;
 let syncClient = null;
 let mainWindow = null;
+let isMPVClosingByRequest = false;
+
+async function cleanupMPV() {
+  if (mpvClient) {
+    mpvClient.disconnect();
+    mpvClient = null;
+  }
+
+  if (mpvProcess) {
+    const processToClose = mpvProcess;
+    mpvProcess = null;
+    isMPVClosingByRequest = true;
+    try {
+      await MPVLauncher.terminate(processToClose);
+    } finally {
+      isMPVClosingByRequest = false;
+    }
+  }
+}
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -60,6 +79,11 @@ app.on('window-all-closed', function () {
   cleanupSync();
   if (mpvClient) {
     mpvClient.disconnect();
+    mpvClient = null;
+  }
+  if (mpvProcess) {
+    mpvProcess.kill();
+    mpvProcess = null;
   }
   if (process.platform !== 'darwin') app.quit();
 });
@@ -134,13 +158,28 @@ async function launchMPV(mpvPath, videoPath) {
     return { success: false, error: 'MPV 路径无效或未找到 mpvnet.com/mpvnet.exe' };
   }
 
-  if (mpvClient) {
-    mpvClient.disconnect();
-    mpvClient = null;
-  }
+  await cleanupMPV();
 
   const { process: launchedProcess, pipeName } = await MPVLauncher.launch(mpvPath, videoPath);
   mpvProcess = launchedProcess;
+
+  launchedProcess.once('exit', () => {
+    if (mpvProcess !== launchedProcess) {
+      return;
+    }
+
+    mpvProcess = null;
+    if (mpvClient) {
+      mpvClient.disconnect();
+      mpvClient = null;
+    }
+
+    cleanupSync();
+
+    if (!isMPVClosingByRequest) {
+      sendSyncStatus({ role: 'none', message: 'MPV 已关闭，房间连接已断开' });
+    }
+  });
 
   mpvClient = new MPVClient();
 
@@ -294,6 +333,19 @@ ipcMain.handle('stop-sync', async () => {
   cleanupSync();
   sendSyncStatus({ role: 'none', message: '' });
   return { success: true };
+});
+
+ipcMain.handle('close-room', async () => {
+  try {
+    cleanupSync();
+    await cleanupMPV();
+
+    const message = '房间已关闭，MPV 已断开';
+    sendSyncStatus({ role: 'none', message: '' });
+    return { success: true, message };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
 });
 
 ipcMain.handle('get-playback-status', async () => {
