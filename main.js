@@ -10,6 +10,7 @@ const {
 } = require('./src/file-dialog');
 const SyncServer = require('./src/sync-server');
 const SyncClient = require('./src/sync-client');
+const { calculateFileHash } = require('./src/file-hash');
 
 let mpvProcess = null;
 let mpvClient = null;
@@ -246,12 +247,23 @@ ipcMain.handle('start-playback', async (event, mpvPath, videoPath) => {
 
 ipcMain.handle('host-room', async (event, mpvPath, videoPath) => {
   try {
+    if (!videoPath) {
+      return { success: false, error: '开启房间前请先选择本地视频文件' };
+    }
+
+    let localFileHash;
+    try {
+      localFileHash = await calculateFileHash(videoPath);
+    } catch (error) {
+      return { success: false, error: `无法计算视频文件 hash: ${error.message}` };
+    }
+
     const mpvResult = await launchMPV(mpvPath, videoPath);
     if (!mpvResult.success) return mpvResult;
 
     cleanupSync();
 
-    syncServer = new SyncServer({ port: 0 });
+    syncServer = new SyncServer({ port: 0, hostFileHash: localFileHash });
     await new Promise((resolve) => {
       syncServer.start(resolve);
     });
@@ -291,8 +303,16 @@ ipcMain.handle('join-room', async (event, mpvPath, videoPath, hostAddress) => {
       return { success: false, error: '请输入房主 IP 地址' };
     }
 
-    const mpvResult = await launchMPV(mpvPath, videoPath);
-    if (!mpvResult.success) return mpvResult;
+    if (!videoPath) {
+      return { success: false, error: '加入房间前请先选择本地视频文件' };
+    }
+
+    let localFileHash;
+    try {
+      localFileHash = await calculateFileHash(videoPath);
+    } catch (error) {
+      return { success: false, error: `无法计算视频文件 hash: ${error.message}` };
+    }
 
     cleanupSync();
 
@@ -301,12 +321,47 @@ ipcMain.handle('join-room', async (event, mpvPath, videoPath, hostAddress) => {
     const [host, portStr] = hostAddress.split(':');
     const port = portStr ? parseInt(portStr, 10) : 9876;
 
+    if (!Number.isInteger(port) || port <= 0 || port > 65535) {
+      cleanupSync();
+      return { success: false, error: '房主端口无效' };
+    }
+
     await new Promise((resolve, reject) => {
-      syncClient.connect(host, port, resolve);
-      syncClient.on('disconnected', () => {
-        sendSyncStatus({ role: 'none', message: '与房主的连接已断开' });
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        reject(new Error('连接房主超时'));
+      }, 5000);
+
+      const started = syncClient.connect(host, port, () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve();
       });
-      setTimeout(() => reject(new Error('连接房主超时')), 5000);
+
+      if (started === false) {
+        settled = true;
+        clearTimeout(timer);
+        reject(new Error('同步连接已存在，请稍后重试'));
+      }
+    });
+
+    const hashVerifyResult = await syncClient.verifyFileHash(localFileHash, 5000);
+    if (!hashVerifyResult.matched) {
+      cleanupSync();
+      return { success: false, error: '影片文件不一致，无法加入房间' };
+    }
+
+    const mpvResult = await launchMPV(mpvPath, videoPath);
+    if (!mpvResult.success) {
+      cleanupSync();
+      return mpvResult;
+    }
+
+    syncClient.on('disconnected', () => {
+      sendSyncStatus({ role: 'none', message: '与房主的连接已断开' });
     });
 
     syncClient.on('message', (data) => {
@@ -325,6 +380,7 @@ ipcMain.handle('join-room', async (event, mpvPath, videoPath, hostAddress) => {
       syncRole: 'client'
     };
   } catch (error) {
+    cleanupSync();
     return { success: false, error: error.message };
   }
 });

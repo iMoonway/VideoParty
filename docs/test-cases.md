@@ -196,6 +196,9 @@
 | 59 | 追踪客户端数量 | 连接/断开后 count 正确 | ✅ PASS |
 | 60 | destroy 关闭所有连接 | listening = false | ✅ PASS |
 | 61 | 收到消息时触发 message 事件 | data 与发送内容一致 | ✅ PASS |
+| 61a | 文件 hash 相同返回 matched=true | 返回 verify-file-hash-result 且 matched=true | ✅ PASS |
+| 61b | 文件 hash 不同返回 matched=false | reason=hash_mismatch | ✅ PASS |
+| 61c | hash 校验请求不广播给其他客户端 | 仅请求方收到结果 | ✅ PASS |
 
 ---
 
@@ -213,6 +216,22 @@
 | 67 | ping/pong 测量延迟 | latency >= 0 | ✅ PASS |
 | 68 | 已连接时拒绝重复连接 | 返回 false | ✅ PASS |
 | 69 | 未连接时 send 返回 false | 返回 false | ✅ PASS |
+| 69a | verifyFileHash 相同 hash 返回 matched=true | matched=true | ✅ PASS |
+| 69b | verifyFileHash 不同 hash 返回 matched=false | reason=hash_mismatch | ✅ PASS |
+| 69c | verifyFileHash 未连接时拒绝 | 抛出 未连接到同步服务端 | ✅ PASS |
+
+---
+
+## 文件 Hash 模块测试
+
+**文件:** `test/file-hash.test.js`
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| 69d | 计算文件 sha256 值 | 与预期 hash 一致 | ✅ PASS |
+| 69e | 相同内容得到相同 hash | 两个文件 hash 相同 | ✅ PASS |
+| 69f | 空路径拒绝计算 | 抛出 视频文件路径不能为空 | ✅ PASS |
+| 69g | 不存在路径拒绝计算 | 抛出 视频文件不存在 | ✅ PASS |
 
 ---
 
@@ -270,8 +289,8 @@ npm test -- --testPathPattern="integration"
 
 | 指标 | 数量 |
 |------|------|
-| 总测试数 | 87 |
-| 通过 | 84 |
+| 总测试数 | 97 |
+| 通过 | 94 |
 | 失败 | 0 |
 | 跳过 | 3 (集成测试需 .env 配置) |
 

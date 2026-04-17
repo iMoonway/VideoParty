@@ -14,6 +14,7 @@
 | 名称 | 类型 | 默认值 | 说明 |
 |------|------|--------|------|
 | options.port | number | 0 | 监听端口，0 表示随机分配 |
+| options.hostFileHash | string\|null | null | 房主视频文件 hash（用于连接校验） |
 
 ---
 
@@ -31,6 +32,11 @@
 
 ---
 
+#### `setHostFileHash(fileHash: string|null): void`
+更新当前房间的房主文件 hash。传入空值将清空校验基准。
+
+---
+
 #### `destroy(callback?: Function): void`
 关闭所有客户端连接和服务端。`this.listening` 设为 `false`。
 
@@ -41,6 +47,7 @@
 | 名称 | 类型 | 说明 |
 |------|------|------|
 | port | number | 实际监听端口（start 后可用） |
+| hostFileHash | string\|null | 当前房主文件 hash |
 | listening | boolean | 是否正在监听 |
 | clientCount | number | 当前在线客户端数 |
 
@@ -71,6 +78,29 @@
 ```
 
 Ping 消息**不会被广播**给其他客户端。
+
+### 文件 hash 校验
+
+客户端发送:
+```json
+{ "type": "verify-file-hash", "hash": "<sha256>" }
+```
+
+服务端回复（仅发送者）:
+```json
+{ "type": "verify-file-hash-result", "matched": true, "reason": null }
+```
+
+不匹配时:
+```json
+{ "type": "verify-file-hash-result", "matched": false, "reason": "hash_mismatch" }
+```
+
+异常场景可能返回:
+- `host_hash_missing`
+- `invalid_client_hash`
+
+`verify-file-hash` 请求和结果消息**不会广播**给其他客户端。
 
 ### 广播消息
 
