@@ -177,4 +177,14 @@ describe('renderer host room button behavior', () => {
     expect(dom.syncStatus.textContent).toBe('');
     expect(dom.status.textContent).toBe('房间已关闭，MPV 已断开');
   });
+
+  test('切换到 WebRTC 模式时不应再提示暂未开放，并保留地址输入', async () => {
+    dom.syncAddress.value = 'stun.example.com:1234';
+
+    await dom.modeWebRTC.click();
+
+    expect(dom.status.textContent).toBe('');
+    expect(dom.syncAddress.disabled).toBe(false);
+    expect(dom.syncAddress.value).toBe('stun.example.com:1234');
+  });
 });

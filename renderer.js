@@ -160,9 +160,8 @@ modeWebRTCButton.addEventListener('click', () => {
   currentMode = 'webrtc';
   modeWebRTCButton.classList.add('active');
   modeLANButton.classList.remove('active');
-  syncAddressInput.disabled = true;
-  syncAddressInput.value = '';
-  showStatus('WebRTC 连接模式暂未开放', 'info');
+  syncAddressInput.disabled = false;
+  clearStatus();
 });
 
 chooseVideoPathButton.addEventListener('click', async () => {

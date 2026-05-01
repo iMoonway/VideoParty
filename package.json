@@ -23,6 +23,9 @@
     "testEnvironment": "node",
     "testMatch": [
       "**/test/**/*.test.js"
+    ],
+    "testPathIgnorePatterns": [
+      "<rootDir>/worker/"
     ]
   },
   "dependencies": {
