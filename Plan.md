@@ -19,6 +19,11 @@
 - [x] MPV 目录选择窗口
 - [x] 文件对话框配置模块
 
+### 发布与部署
+- [x] Cloudflare Worker 部署与 Dashboard 配置文档
+- [x] Windows 打包脚本（`NSIS` / `Portable`）
+- [x] 本地 `electron-builder --dir` 打包校验
+
 ### 局域网同步
 - [x] UDP 广播设备发现模块（已实现，待接入 UI 自动发现流程）
 - [x] WebSocket 实时同步通信

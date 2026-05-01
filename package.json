@@ -2,10 +2,16 @@
   "name": "videoparty",
   "version": "0.1.0",
   "description": "多人同步观影应用",
+  "productName": "VideoParty",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test": "jest"
+    "test": "jest",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder",
+    "dist:win": "electron-builder --win nsis portable",
+    "dist:portable": "electron-builder --win portable",
+    "dist:nsis": "electron-builder --win nsis"
   },
   "keywords": [
     "electron",
@@ -13,10 +19,11 @@
     "sync",
     "mpv"
   ],
-  "author": "",
+  "author": "VideoParty",
   "license": "MIT",
   "devDependencies": {
     "electron": "^28.3.3",
+    "electron-builder": "^24.13.3",
     "jest": "^29.7.0"
   },
   "jest": {
@@ -30,5 +37,57 @@
   },
   "dependencies": {
     "ws": "^8.20.0"
+  },
+  "build": {
+    "appId": "com.videoparty.app",
+    "productName": "VideoParty",
+    "asar": true,
+    "electronDist": "node_modules/electron/dist",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer.js",
+      "index.html",
+      "styles.css",
+      "styles-synchro.css",
+      "src/**/*",
+      "node_modules/**/*",
+      "package.json",
+      "!worker{,/**/*}",
+      "!test{,/**/*}",
+      "!docs{,/**/*}",
+      "!Plan.md",
+      "!AGENTS.md",
+      "!Qwen.md"
+    ],
+    "win": {
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "${productName}-${version}-${target}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "${productName}-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "${productName}-Portable-${version}.${ext}"
+    }
   }
 }

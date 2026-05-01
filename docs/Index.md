@@ -41,6 +41,8 @@
 
 - `docs/test-cases.md`
   - 全量测试分组、用例编号与结果
+- `docs/release-and-deploy.md`
+  - Windows 打包、Worker 部署、Dashboard token 配置与自定义域名绑定说明
 - `Plan.md`
   - 阶段目标、完成情况与后续计划
 
