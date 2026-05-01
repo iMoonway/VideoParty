@@ -11,6 +11,7 @@ const {
 const SyncServer = require('./src/sync-server');
 const SyncClient = require('./src/sync-client');
 const { calculateFileHash } = require('./src/file-hash');
+const { createHostStatusReporter } = require('./src/host-sync-status');
 
 let mpvProcess = null;
 let mpvClient = null;
@@ -268,21 +269,11 @@ ipcMain.handle('host-room', async (event, mpvPath, videoPath) => {
       syncServer.start(resolve);
     });
 
-    syncServer.on('client-joined', () => {
-      sendSyncStatus({
-        role: 'host',
-        port: syncServer.port,
-        clients: syncServer.clientCount
-      });
-    });
+    const activeSyncServer = syncServer;
+    const reportHostStatus = createHostStatusReporter(activeSyncServer, sendSyncStatus, () => syncServer);
 
-    syncServer.on('client-left', () => {
-      sendSyncStatus({
-        role: 'host',
-        port: syncServer.port,
-        clients: syncServer.clientCount
-      });
-    });
+    activeSyncServer.on('client-joined', reportHostStatus);
+    activeSyncServer.on('client-left', reportHostStatus);
 
     startSyncBroadcast();
 
