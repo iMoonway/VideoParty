@@ -48,6 +48,31 @@ input[type="text"] {
   font-size: 14px;
 }
 
+.dual-input-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.inline-field {
+  width: 220px;
+  flex-shrink: 0;
+}
+
+.inline-field.primary-field {
+  flex: 1;
+  width: auto;
+}
+
+.inline-field label {
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+.inline-field input[type="text"] {
+  width: 100%;
+}
+
 .path-picker {
   display: flex;
   gap: 10px;
@@ -162,6 +187,14 @@ input[type="text"]:focus {
 @media (max-width: 520px) {
   .path-picker {
     flex-direction: column;
+  }
+
+   .dual-input-row {
+    flex-direction: column;
+  }
+
+  .inline-field {
+    width: 100%;
   }
 
   .btn-secondary {

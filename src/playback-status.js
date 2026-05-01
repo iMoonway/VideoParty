@@ -87,6 +87,7 @@ function normalizePlaybackStatus(input = {}) {
   const title = normalizeTitle(input.title);
   const timePos = toNonNegativeNumber(input.timePos);
   const duration = toNonNegativeNumber(input.duration);
+  const paused = typeof input.paused === 'boolean' ? input.paused : null;
 
   return {
     connected,
@@ -94,6 +95,7 @@ function normalizePlaybackStatus(input = {}) {
     displayTitle: connected ? (title || '未知影片') : '未连接 MPV',
     timePos,
     duration,
+    paused,
     progressText: buildProgressText(timePos, duration)
   };
 }
@@ -111,19 +113,21 @@ async function fetchPlaybackStatus(mpvClient) {
     return normalizePlaybackStatus({ connected: false });
   }
 
-  const [title, filename, mediaPath, timePos, duration] = await Promise.all([
+  const [title, filename, mediaPath, timePos, duration, paused] = await Promise.all([
     getPropertySafely(mpvClient, 'media-title'),
     getPropertySafely(mpvClient, 'filename'),
     getPropertySafely(mpvClient, 'path'),
     getPropertySafely(mpvClient, 'time-pos'),
-    getPropertySafely(mpvClient, 'duration')
+    getPropertySafely(mpvClient, 'duration'),
+    getPropertySafely(mpvClient, 'pause')
   ]);
 
   return normalizePlaybackStatus({
     connected: true,
     title: resolveDisplayTitle(title, filename, mediaPath),
     timePos,
-    duration
+    duration,
+    paused
   });
 }
 

@@ -25,8 +25,29 @@
     </div>
 
     <div class="form-group">
-      <label for="syncAddress">连接 IP 地址（局域网模式下可选，观众填房主 IP）</label>
-      <input type="text" id="syncAddress" placeholder="例: 192.168.1.100 （留空则不同步）">
+      <div class="dual-input-row">
+        <div class="inline-field primary-field">
+          <label id="syncAddressLabel" for="syncAddress">连接 IP 地址（局域网模式下可选，观众填房主 IP）</label>
+          <input type="text" id="syncAddress" placeholder="例: 192.168.1.100 （留空则不同步）">
+        </div>
+        <div id="authTokenGroup" class="inline-field" hidden>
+          <label for="authToken">鉴权 Token</label>
+          <input type="text" id="authToken" placeholder="留空则不带 Bearer Token">
+        </div>
+      </div>
+    </div>
+
+    <div id="roomIdGroup" class="form-group" hidden>
+      <div class="dual-input-row">
+        <div class="inline-field primary-field">
+          <label for="roomId">房间号</label>
+          <input type="text" id="roomId" placeholder="例: be1a336bfda6 或 my-room">
+        </div>
+        <div class="inline-field">
+          <label for="roomPassword">房间密码</label>
+          <input type="text" id="roomPassword" placeholder="留空则按无密码访问">
+        </div>
+      </div>
     </div>
 
     <div class="form-group">

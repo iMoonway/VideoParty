@@ -1,0 +1,140 @@
+# WebRTC 房间客户端 API
+
+本文档描述桌面端 `WebRTC` 远端同步房间客户端接口，以及它与 `preload.js`、渲染层和 MPV IPC 的协作方式。
+
+## 目标
+
+- 通过本地运行的信令 Worker 创建 / 加入远端房间
+- 在房主与观众之间建立 `videoparty-sync` DataChannel
+- 在开始同步前通过视频文件 hash 校验双方是否播放同一文件
+- 复用现有 MPV 启动与状态轮询能力，尽量少改 UI 结构
+
+## 模块
+
+### `src/webrtc-sync-room.js`
+
+职责：
+
+- 规范化信令服务器地址
+- 调用 Worker `POST /api/rooms` 与 `POST /api/rooms/:roomId/join`
+- 建立 `GET /ws/rooms/:roomId?token=...` WebSocket 信令连接
+- 驱动 `offer` / `answer` / `ice-candidate` 协商
+- 创建 `videoparty-sync` DataChannel
+- 处理文件 hash 校验与 `sync` 消息收发
+
+导出：
+
+- `normalizeSignalServerUrl(input)`
+  - 输入：`127.0.0.1:8787`、`http://127.0.0.1:8787`、`https://example.com`
+  - 输出：标准化后的 `http/https` 地址
+  - 错误：空地址、非法 URL、非 `http/https` 协议
+- `createWebRTCSyncRoom(options)`
+  - `options.fetchImpl`
+    - 可选，自定义 `fetch`，测试时用于注入 mock
+  - `options.webSocketFactory`
+    - 可选，自定义 WebSocket 工厂
+  - `options.peerConnectionFactory`
+    - 可选，自定义 `RTCPeerConnection` 工厂
+  - `options.onEvent(event)`
+    - 可选，接收房间状态、同步消息和错误事件
+
+房间实例方法：
+
+- `host({ serverUrl, localFileHash, password, apiToken, roomId })`
+  - 可选 `roomId`：房主自定义房间号；未传时由信令服务生成默认值
+  - 可选 `password`：房间密码；空字符串视为无密码
+  - 可选 `apiToken`：信令服务 Bearer token；空字符串视为不携带
+  - 创建房间并连接 host 信令
+  - 成功返回：`{ roomId, role: "host", stunServer }`
+- `join({ serverUrl, roomId, localFileHash, password, apiToken })`
+  - 加入房间并等待 DataChannel 建立、hash 校验通过
+  - 可选 `password`：房间密码；空字符串视为无密码
+  - 可选 `apiToken`：信令服务 Bearer token；空字符串视为不携带
+  - 成功返回：`{ roomId, role: "audience", peerId, stunServer }`
+  - 失败时若 hash 不一致，抛出：`影片文件不一致，无法加入房间`
+- `broadcastSync(message)`
+  - 仅 host 可调用
+  - 只广播给已通过 hash 校验且当前 `DataChannel` 为 `open` 的观众
+- `close()`
+  - 关闭当前房间连接并清理 `WebSocket` / `RTCPeerConnection`
+
+## DataChannel 协议
+
+通道名：`videoparty-sync`
+
+### audience -> host
+
+- `verify-file-hash-request`
+
+```json
+{
+  "type": "verify-file-hash-request",
+  "fileHash": "<sha256>"
+}
+```
+
+### host -> audience
+
+- `verify-file-hash-result`
+
+```json
+{
+  "type": "verify-file-hash-result",
+  "matched": true
+}
+```
+
+### host -> audience
+
+- `sync`
+
+```json
+{
+  "type": "sync",
+  "timePos": 123.4,
+  "paused": false,
+  "duration": 3600,
+  "ts": 1714543200000
+}
+```
+
+## `preload.js` 暴露接口
+
+`preload.js` 在隔离上下文中持有 `WebRTC` 房间实例，并向渲染层暴露：
+
+- `electronAPI.hostWebRTCRoom(serverUrl, localFileHash, roomId, password, apiToken)`
+- `electronAPI.joinWebRTCRoom(serverUrl, roomId, localFileHash, password, apiToken)`
+- `electronAPI.sendWebRTCSync(syncState)`
+- `electronAPI.closeWebRTCRoom()`
+- `electronAPI.onWebRTCEvent(callback)`
+
+事件类型：
+
+- `status`
+  - host：`{ role: "host", mode: "webrtc", roomId, clients }`
+  - audience：`{ role: "client", mode: "webrtc", roomId }`
+- `sync-message`
+  - 观众收到来自 host 的 `sync` 数据
+- `room-closed`
+  - WebSocket 断开或 Worker 主动关闭房间
+- `error`
+  - 信令或协商过程中的错误
+
+## 渲染层协作
+
+- host 流程：
+  1. 计算本地视频 hash
+  2. 启动 MPV
+  3. 调用 `hostWebRTCRoom()` 创建房间，并按需携带房间密码 / API token
+  4. 轮询 `getPlaybackStatus()`，通过 `sendWebRTCSync()` 广播进度
+- audience 流程：
+  1. 计算本地视频 hash
+  2. 调用 `joinWebRTCRoom()`，并按需携带房间密码 / API token，等待 hash 校验通过
+  3. 启动 MPV
+  4. 收到 `sync-message` 后通过 `applyPlaybackSync()` 应用进度与暂停状态
+
+## 当前约束
+
+- 当前仍使用 `STUN-only` 策略，不下发 `TURN`
+- 当前未实现 Worker 显式销毁房间接口，关闭 host 后由连接关闭与生命周期规则回收
+- 当前 `WebRTC` 房间在 UI 中支持可选房间密码和可选 `API token`，留空即按无密码 / 无鉴权访问

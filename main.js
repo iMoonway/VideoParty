@@ -44,6 +44,8 @@ function createWindow() {
     height: 650,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
+      // Preload needs access to local modules for the WebRTC client wrapper.
+      sandbox: false,
       contextIsolation: true,
       nodeIntegration: false
     }
@@ -243,6 +245,33 @@ ipcMain.handle('start-playback', async (event, mpvPath, videoPath) => {
     };
   } catch (error) {
     return { success: false, error: error.message };
+  }
+});
+
+ipcMain.handle('calculate-file-hash', async (event, videoPath) => {
+  try {
+    const fileHash = await calculateFileHash(videoPath);
+    return {
+      success: true,
+      fileHash
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error.message
+    };
+  }
+});
+
+ipcMain.handle('apply-playback-sync', async (event, syncState) => {
+  try {
+    applySyncFromHost(syncState);
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: error.message
+    };
   }
 });
 
