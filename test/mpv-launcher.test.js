@@ -2,43 +2,14 @@ const path = require('path');
 const fs = require('fs');
 const EventEmitter = require('events');
 const MPVLauncher = require('../src/mpv-launcher');
+const MPVClient = require('../src/mpv-client');
 
-function loadEnvConfig() {
-  if (process.env.TEST_MPV_PATH && process.env.TEST_VIDEO_PATH) {
-    return { mpvPath: process.env.TEST_MPV_PATH, videoPath: process.env.TEST_VIDEO_PATH };
-  }
-
-  const envPath = path.join(__dirname, '..', 'eval_file', '.env');
-  if (!fs.existsSync(envPath)) {
-    return { mpvPath: null, videoPath: null };
-  }
-
-  const envContent = fs.readFileSync(envPath, 'utf-8');
-  const config = {};
-  envContent.split('\n').forEach(line => {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) return;
-    const match = trimmed.match(/^(\w+)\s*=\s*"?([^"]*)"?/);
-    if (match) {
-      config[match[1]] = match[2];
-    }
-  });
-
-  return {
-    mpvPath: config.TEST_MPV_PATH || null,
-    videoPath: config.TEST_VIDEO_PATH || null
-  };
-}
+const { loadEnvConfig, shouldRunIntegration } = require('./test-env');
 
 const { mpvPath: TEST_MPV_PATH, videoPath: TEST_VIDEO_PATH } = loadEnvConfig();
 
-function shouldRunIntegration() {
-  return !!(TEST_MPV_PATH && TEST_VIDEO_PATH &&
-    fs.existsSync(TEST_MPV_PATH) && fs.existsSync(TEST_VIDEO_PATH));
-}
-
 function describeIntegration(description, fn) {
-  if (shouldRunIntegration()) {
+  if (shouldRunIntegration({ mpvPath: TEST_MPV_PATH, videoPath: TEST_VIDEO_PATH })) {
     describe(description, fn);
   } else {
     describe.skip(description + ' (需要设置 TEST_MPV_PATH 和 TEST_VIDEO_PATH 环境变量)', fn);
@@ -154,6 +125,14 @@ describe('MPVLauncher', () => {
       expect(cmd.args).toContain('--auto-load-folder=no');
     });
 
+    test('应该使用 --process-instance=multi 参数以强制创建独立 mpv.net 进程', () => {
+      const mpvDirPath = path.join('mock-tools', 'mpv');
+
+      const cmd = MPVLauncher.buildMPVCommand(mpvDirPath);
+
+      expect(cmd.args).toContain('--process-instance=multi');
+    });
+
     test('应该支持直接传入 mpvnet 可执行文件路径', () => {
       const mpvExecutablePath = path.join('mock-tools', 'mpv', 'mpvnet.exe');
       const existsSyncSpy = jest.spyOn(fs, 'existsSync').mockImplementation((targetPath) => targetPath === mpvExecutablePath);
@@ -189,6 +168,22 @@ describe('MPVLauncher', () => {
 
       expect(cmd.command).toBe(mpvExePath);
       existsSyncSpy.mockRestore();
+    });
+
+    test('应该生成包含时间戳、pid 和随机串的管道名', () => {
+      const mpvDirPath = path.join('mock-tools', 'mpv');
+
+      const cmd = MPVLauncher.buildMPVCommand(mpvDirPath);
+
+      const prefix = '\\\\.\\pipe\\mpvsocket-';
+      expect(cmd.pipeName.startsWith(prefix)).toBe(true);
+
+      const suffix = cmd.pipeName.slice(prefix.length);
+      const [timestampPart, pidPart, randomPart] = suffix.split('-');
+
+      expect(timestampPart).toMatch(/^\d+$/);
+      expect(pidPart).toBe(String(process.pid));
+      expect(randomPart).toMatch(/^[a-f0-9]{8}$/);
     });
   });
 
@@ -266,13 +261,40 @@ describe('MPVLauncher', () => {
   });
 
   describeIntegration('Integration: launch', () => {
-    let launchedProcess;
+    let launchedProcesses;
+    let clients;
 
-    afterEach(() => {
-      if (launchedProcess && !launchedProcess.killed) {
-        launchedProcess.kill();
-      }
+    beforeEach(() => {
+      launchedProcesses = [];
+      clients = [];
     });
+
+    afterEach(async () => {
+      for (const client of clients) {
+        client.disconnect();
+      }
+
+      await Promise.all(launchedProcesses.map((processHandle) => MPVLauncher.terminate(processHandle)));
+    });
+
+    async function connectWithRetry(pipeName, maxRetries = 15, delayMs = 1000) {
+      for (let i = 0; i < maxRetries; i++) {
+        const client = new MPVClient();
+
+        try {
+          await client.connect(null, pipeName);
+          return client;
+        } catch (error) {
+          client.disconnect();
+
+          if (i === maxRetries - 1) {
+            throw error;
+          }
+
+          await new Promise((resolve) => setTimeout(resolve, delayMs));
+        }
+      }
+    }
 
     test('应该成功启动 MPV 进程（无视频）', async () => {
       const result = await MPVLauncher.launch(TEST_MPV_PATH);
@@ -280,7 +302,7 @@ describe('MPVLauncher', () => {
       expect(result.process).toBeDefined();
       expect(result.process.pid).toBeGreaterThan(0);
       expect(result.pipeName).toMatch(/\\\.\\pipe\\mpvsocket-/);
-      launchedProcess = result.process;
+      launchedProcesses.push(result.process);
     }, 10000);
 
     test('应该成功启动 MPV 进程并加载视频', async () => {
@@ -289,8 +311,32 @@ describe('MPVLauncher', () => {
       expect(result.process).toBeDefined();
       expect(result.process.pid).toBeGreaterThan(0);
       expect(result.pipeName).toMatch(/\\\.\\pipe\\mpvsocket-/);
-      launchedProcess = result.process;
+      launchedProcesses.push(result.process);
     }, 10000);
+
+    test('应该为连续启动的两个实例创建不同的 mpv.net 进程和 IPC 管道', async () => {
+      const first = await MPVLauncher.launch(TEST_MPV_PATH, TEST_VIDEO_PATH);
+      const second = await MPVLauncher.launch(TEST_MPV_PATH, TEST_VIDEO_PATH);
+
+      launchedProcesses.push(first.process, second.process);
+
+      expect(first.process.pid).toBeGreaterThan(0);
+      expect(second.process.pid).toBeGreaterThan(0);
+      expect(first.process.pid).not.toBe(second.process.pid);
+      expect(first.pipeName).not.toBe(second.pipeName);
+
+      const firstClient = await connectWithRetry(first.pipeName);
+      const secondClient = await connectWithRetry(second.pipeName);
+      clients.push(firstClient, secondClient);
+
+      const [firstPaused, secondPaused] = await Promise.all([
+        firstClient.getProperty('pause'),
+        secondClient.getProperty('pause')
+      ]);
+
+      expect(typeof firstPaused).toBe('boolean');
+      expect(typeof secondPaused).toBe('boolean');
+    }, 30000);
 
     test('应该在 MPV 路径无效时拒绝', async () => {
       await expect(MPVLauncher.launch('invalid-path')).rejects.toThrow('MPV 路径无效');
