@@ -1,9 +1,9 @@
 # VideoParty Plan
 
 ## Current Status
-**日期**: 2026-04-30  
-**阶段**: 第二阶段 - 局域网同步功能（已完成并实机验证通过）  
-**测试**: 106 条测试（106 通过，0 失败，0 跳过；最新一次验证环境为 Windows，真实 MPV 与局域网联机已验证）
+**日期**: 2026-05-01  
+**阶段**: 第三阶段 - WebRTC 远端同步接入（开发中）  
+**测试**: 主项目 128 条测试（128 通过） + Worker 子项目 35 条测试（35 通过），总计 163 条测试全部通过；最新一次验证环境为 Windows / 本地 Electron + 本地信令 Worker，真实 MPV 集成、局域网联机与主项目 WebRTC 单元链路验证已通过
 
 ## 已完成功能
 
@@ -30,6 +30,27 @@
 - [x] 房主状态事件竞态防护（忽略已关闭房间的迟到 `client-left` / `client-joined` 事件）
 - [x] 局域网联机实机验证（房主/观众链路正常）
 
+### WebRTC 远端同步信令
+- [x] 主项目内 `STUN-only` 配置模块与本地 WebRTC 最小测试客户端
+- [x] Cloudflare Worker + Durable Object 子项目初始化
+- [x] 房间创建 / 加入 HTTP API
+- [x] 默认 Cloudflare STUN 与自定义 STUN 配置
+- [x] 房间密码 hash 校验
+- [x] 房主 `hostToken` / 观众 `peerToken` 签发
+- [x] WebSocket 信令路由与 `offer` / `answer` / `ice-candidate` 转发
+- [x] 入口 Bearer token 鉴权（`VIDEO_PARTY_API_TOKEN`）
+- [x] 房间生命周期状态机（`pending` / `active` / `grace` / `closed`）
+- [x] Durable Object alarm 驱动 TTL / 超时销毁
+- [x] host / audience 重连恢复事件（`peer-offline` / `peer-online`）
+- [x] host 唯一性与同 token 替换策略
+- [x] 房间人数限制（`1 host + 8 audience`）
+- [x] 桌面端 WebRTC 模式 UI 接入（信令服务器地址 + 房间号）
+- [x] WebRTC 模式可选 API token 与房间密码输入
+- [x] `preload.js` 接入 Worker 创建 / 加入房间与 WebSocket 信令
+- [x] host / audience `offer` / `answer` / `ice-candidate` 协商与 `videoparty-sync` DataChannel 打通
+- [x] WebRTC 模式文件 hash 校验与同步消息收发
+- [x] 房主自定义房间号创建与 URL 编码 roomId 兼容
+
 ## 待完成功能
 
 ### 管理员/观众权限系统
@@ -39,13 +60,19 @@
 - [ ] 观众禁止控制进度
 
 ### 远端同步（额外目标）
-- [ ] WebRTC 远端连接
+- [x] Electron 桌面端接入 Worker 房间创建 / 加入接口
+- [x] WebRTC 最小客户端与 Worker 信令联调接入
+- [x] `offer` / `answer` / `ice-candidate` 与桌面端播放同步链路打通
+- [ ] 房间关闭与显式销毁接口
+- [ ] 更细粒度的 WebSocket 消息防滥用限制
 
 ## 当前已知问题
 
 - 现有集成测试主要面向 Windows 环境；在 WSL 中使用 `.env` 内的 `D:\...` 路径时，`fs.existsSync` 无法识别这些路径，相关集成测试会自动跳过
+- 根项目与 Worker 子项目使用两套测试运行器：根项目 `npm test` 使用 Jest，`worker/npm test` 使用 `node --test`
 
 ## 技术策略
 - TDD 开发，测试位于 `/test`
 - 接口文档位于 `/docs`
+- Cloudflare 信令子项目位于 `/worker`，其测试位于 `/worker/test`
 - 主分支保持整洁，功能通过分支开发后合并

@@ -38,12 +38,14 @@ describe('PlaybackStatus', () => {
       const result = normalizePlaybackStatus({
         title: '  Movie A  ',
         timePos: '90.2',
-        duration: '180'
+        duration: '180',
+        paused: true
       });
 
       expect(result.connected).toBe(true);
       expect(result.title).toBe('Movie A');
       expect(result.displayTitle).toBe('Movie A');
+      expect(result.paused).toBe(true);
       expect(result.progressText).toBe('进度: 01:30 / 03:00 (50%)');
     });
 
@@ -76,6 +78,7 @@ describe('PlaybackStatus', () => {
           if (name === 'path') return Promise.resolve(null);
           if (name === 'time-pos') return Promise.resolve(42);
           if (name === 'duration') return Promise.resolve(84);
+          if (name === 'pause') return Promise.resolve(true);
           return Promise.resolve(null);
         })
       };
@@ -87,8 +90,10 @@ describe('PlaybackStatus', () => {
       expect(client.getProperty).toHaveBeenCalledWith('path');
       expect(client.getProperty).toHaveBeenCalledWith('time-pos');
       expect(client.getProperty).toHaveBeenCalledWith('duration');
+      expect(client.getProperty).toHaveBeenCalledWith('pause');
       expect(result.connected).toBe(true);
       expect(result.displayTitle).toBe('Demo Movie');
+      expect(result.paused).toBe(true);
       expect(result.progressText).toBe('进度: 00:42 / 01:24 (50%)');
     });
 

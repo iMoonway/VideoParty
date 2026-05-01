@@ -37,7 +37,9 @@ class MockElement {
     this.value = '';
     this.textContent = initialText;
     this.disabled = false;
+    this.hidden = false;
     this.className = '';
+    this.placeholder = '';
     this.classList = new MockClassList();
     this.listeners = new Map();
   }
@@ -62,12 +64,18 @@ function createDom() {
     videoPath: new MockElement(),
     mpvPath: new MockElement(),
     syncAddress: new MockElement(),
+    authToken: new MockElement(),
+    roomId: new MockElement(),
+    roomPassword: new MockElement(),
     chooseVideoPath: new MockElement('浏览...'),
     chooseMPVPath: new MockElement('浏览...'),
     startPlay: new MockElement('连接并播放'),
     hostPlay: new MockElement('开启房间并播放'),
     modeLAN: new MockElement('局域网连接'),
     modeWebRTC: new MockElement('WebRTC 连接'),
+    syncAddressLabel: new MockElement('连接 IP 地址（局域网模式下可选，观众填房主 IP）'),
+    authTokenGroup: new MockElement(),
+    roomIdGroup: new MockElement(),
     status: new MockElement(),
     syncStatus: new MockElement(),
     playbackNotification: new MockElement(),
@@ -98,11 +106,18 @@ describe('renderer host room button behavior', () => {
       }),
       selectVideoFile: jest.fn(),
       selectMPVDirectory: jest.fn(),
+      calculateFileHash: jest.fn(),
       hostRoom: jest.fn(),
+      hostWebRTCRoom: jest.fn(),
       joinRoom: jest.fn(),
+      joinWebRTCRoom: jest.fn(),
+      sendWebRTCSync: jest.fn(),
+      closeWebRTCRoom: jest.fn(),
+      applyPlaybackSync: jest.fn(),
       stopSync: jest.fn(),
       closeRoom: jest.fn(),
       onMainLog: jest.fn(),
+      onWebRTCEvent: jest.fn(),
       onSyncStatus: jest.fn((callback) => {
         syncStatusListener = callback;
       })
@@ -176,5 +191,135 @@ describe('renderer host room button behavior', () => {
 
     expect(dom.syncStatus.textContent).toBe('');
     expect(dom.status.textContent).toBe('房间已关闭，MPV 已断开');
+  });
+
+  test('切换到 WebRTC 模式时应显示房间号输入并保留信令服务器地址', async () => {
+    dom.syncAddress.value = 'http://127.0.0.1:8787';
+
+    await dom.modeWebRTC.click();
+
+    expect(dom.status.textContent).toBe('');
+    expect(dom.syncAddress.disabled).toBe(false);
+    expect(dom.syncAddress.value).toBe('http://127.0.0.1:8787');
+    expect(dom.authTokenGroup.hidden).toBe(false);
+    expect(dom.roomIdGroup.hidden).toBe(false);
+    expect(dom.syncAddressLabel.textContent).toBe('信令服务器地址');
+  });
+
+  test('选择视频文件只应更新输入框，不应直接触发播放', async () => {
+    electronAPI.selectVideoFile.mockResolvedValue({
+      canceled: false,
+      path: 'C:/video-selected.mp4'
+    });
+
+    await dom.chooseVideoPath.click();
+
+    expect(dom.videoPath.value).toBe('C:/video-selected.mp4');
+    expect(electronAPI.startPlayback).not.toHaveBeenCalled();
+    expect(electronAPI.joinRoom).not.toHaveBeenCalled();
+    expect(electronAPI.hostRoom).not.toHaveBeenCalled();
+    expect(electronAPI.joinWebRTCRoom).not.toHaveBeenCalled();
+    expect(electronAPI.hostWebRTCRoom).not.toHaveBeenCalled();
+  });
+
+  test('局域网模式下地址留空时应仅本地播放', async () => {
+    dom.mpvPath.value = 'C:/mpv';
+    dom.videoPath.value = 'C:/video.mp4';
+    dom.syncAddress.value = '';
+
+    electronAPI.startPlayback.mockResolvedValue({
+      success: true,
+      title: 'Movie A',
+      message: '播放成功: Movie A'
+    });
+
+    await dom.startPlay.click();
+
+    expect(electronAPI.startPlayback).toHaveBeenCalledWith('C:/mpv', 'C:/video.mp4');
+    expect(electronAPI.joinRoom).not.toHaveBeenCalled();
+    expect(dom.status.textContent).toContain('播放成功');
+  });
+
+  test('WebRTC 模式下连接按钮应调用 joinWebRTCRoom 而不是局域网 joinRoom', async () => {
+    dom.mpvPath.value = 'C:/mpv';
+    dom.videoPath.value = 'C:/video.mp4';
+    dom.syncAddress.value = '127.0.0.1:8787';
+    dom.authToken.value = 'api-token-1';
+    dom.roomId.value = 'room-123';
+    dom.roomPassword.value = 'room-pass-1';
+
+    electronAPI.calculateFileHash.mockResolvedValue({ success: true, fileHash: 'same-hash' });
+    electronAPI.joinWebRTCRoom.mockResolvedValue({ success: true, roomId: 'room-123' });
+    electronAPI.startPlayback.mockResolvedValue({ success: true, title: 'Movie A', message: '播放成功: Movie A' });
+
+    await dom.modeWebRTC.click();
+    await dom.startPlay.click();
+
+    expect(electronAPI.joinWebRTCRoom).toHaveBeenCalledWith('127.0.0.1:8787', 'room-123', 'same-hash', 'room-pass-1', 'api-token-1');
+    expect(electronAPI.joinRoom).not.toHaveBeenCalled();
+    expect(electronAPI.startPlayback).toHaveBeenCalledWith('C:/mpv', 'C:/video.mp4');
+  });
+
+  test('WebRTC 模式下房主按钮应调用 hostWebRTCRoom', async () => {
+    dom.mpvPath.value = 'C:/mpv';
+    dom.videoPath.value = 'C:/video.mp4';
+    dom.syncAddress.value = '127.0.0.1:8787';
+    dom.authToken.value = 'api-token-2';
+    dom.roomId.value = 'custom-room';
+    dom.roomPassword.value = 'room-pass-2';
+
+    electronAPI.calculateFileHash.mockResolvedValue({ success: true, fileHash: 'same-hash' });
+    electronAPI.startPlayback.mockResolvedValue({ success: true, title: 'Movie A', message: '播放成功: Movie A' });
+    electronAPI.hostWebRTCRoom.mockResolvedValue({ success: true, roomId: 'room-123' });
+
+    await dom.modeWebRTC.click();
+    await dom.hostPlay.click();
+
+    expect(electronAPI.hostWebRTCRoom).toHaveBeenCalledWith('127.0.0.1:8787', 'same-hash', 'custom-room', 'room-pass-2', 'api-token-2');
+    expect(electronAPI.hostRoom).not.toHaveBeenCalled();
+  });
+
+  test('缺少新版 WebRTC preload API 时页面仍应能加载并响应模式切换', async () => {
+    jest.resetModules();
+
+    const legacyDom = createDom();
+    delete legacyDom.syncAddressLabel;
+    delete legacyDom.authTokenGroup;
+    delete legacyDom.authToken;
+    delete legacyDom.roomIdGroup;
+    delete legacyDom.roomId;
+    delete legacyDom.roomPassword;
+
+    const legacyElectronAPI = {
+      startPlayback: jest.fn(),
+      getPlaybackStatus: jest.fn().mockResolvedValue({ success: true, status: { connected: false } }),
+      selectVideoFile: jest.fn(),
+      selectMPVDirectory: jest.fn(),
+      hostRoom: jest.fn(),
+      joinRoom: jest.fn(),
+      stopSync: jest.fn(),
+      closeRoom: jest.fn(),
+      onMainLog: jest.fn(),
+      onSyncStatus: jest.fn()
+    };
+
+    global.document = {
+      getElementById: jest.fn((id) => legacyDom[id] || null)
+    };
+
+    global.window = {
+      electronAPI: legacyElectronAPI,
+      addEventListener: jest.fn()
+    };
+
+    jest.spyOn(global, 'setInterval').mockImplementation(() => 1);
+    jest.spyOn(global, 'clearInterval').mockImplementation(() => {});
+
+    expect(() => require('../renderer')).not.toThrow();
+
+    await legacyDom.modeWebRTC.click();
+
+    expect(legacyDom.modeWebRTC.classList.classes.has('active')).toBe(true);
+    expect(legacyDom.modeLAN.classList.classes.has('active')).toBe(false);
   });
 });

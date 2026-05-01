@@ -262,6 +262,47 @@
 | 76 | 房主第二次点击关闭按钮时不再重复开启 MPV | 调用 closeRoom，不再调用 hostRoom | ✅ PASS |
 | 77 | MPV 关闭通知后按钮文案及时恢复 | host 按钮恢复为“开启房间并播放” | ✅ PASS |
 | 78 | role=none 时不在同步状态区重复显示消息 | 同步状态区为空，状态栏显示消息 | ✅ PASS |
+| 79 | 切换到 WebRTC 模式时显示房间号输入并保留信令服务器地址 | 房间号输入显示，信令服务器地址不被清空 | ✅ PASS |
+| 79aa | 选择视频文件只更新输入框不触发播放 | 不调用 `startPlayback()`/建房/入房 | ✅ PASS |
+| 79ab | 局域网模式地址留空时仅本地播放 | 调用 `startPlayback()`，不调用 `joinRoom()` | ✅ PASS |
+| 79a | WebRTC 模式下连接按钮走远端 join 链路 | 调用 `joinWebRTCRoom()`，并透传房间密码与 API token | ✅ PASS |
+| 79b | WebRTC 模式下房主按钮走远端 host 链路 | 调用 `hostWebRTCRoom()`，并透传房间密码与 API token | ✅ PASS |
+
+---
+
+## WebRTC 本地测试模块
+
+**文件:** `test/webrtc-ice-config.test.js`
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| 80 | 默认返回 Cloudflare STUN 配置 | host=stun.cloudflare.com, port=3478 | ✅ PASS |
+| 81 | 自定义 host/port 输入被正确规范化 | 返回传入的自定义 STUN 配置 | ✅ PASS |
+| 82 | `stun:` URL 字符串可正确解析 | 返回 host 与 port | ✅ PASS |
+| 83 | 不带端口的 `stun:` URL 使用默认端口 | port=3478 | ✅ PASS |
+| 84 | 非法 host 被拒绝 | 抛出 STUN host 非法错误 | ✅ PASS |
+| 85 | 非法 port 被拒绝 | 抛出 STUN port 非法错误 | ✅ PASS |
+| 86 | `buildWebRTCIceServers()` 默认只返回 Cloudflare STUN | 不包含 TURN | ✅ PASS |
+| 87 | `buildWebRTCIceServers()` 支持自定义 STUN | urls=stun:custom-host:port | ✅ PASS |
+
+**文件:** `test/webrtc-test-client.test.js`
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| 88 | 默认使用 Cloudflare STUN 创建 PeerConnection | `iceServers` 为默认 STUN | ✅ PASS |
+| 89 | 支持自定义 STUN 地址与端口 | `iceServers` 为自定义 STUN | ✅ PASS |
+| 90 | 两个本地测试客户端可完成最小 offer/answer 握手 | `offer` / `answer` 均成功交换 | ✅ PASS |
+| 91 | 握手后可通过同步通道收发 JSON 消息 | 对端收到解析后的同步对象 | ✅ PASS |
+
+**文件:** `test/webrtc-sync-room.test.js`
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| 91a | 规范化裸信令服务器地址 | `127.0.0.1:8787` 规范化为 `http://127.0.0.1:8787` | ✅ PASS |
+| 91aa | 房主创建房间时透传自定义 roomId | `POST /api/rooms` 请求体包含 `roomId` | ✅ PASS |
+| 91ab | WebRTC 创建/加入请求透传密码与 API token | 请求头带 `Authorization`，请求体带 `password` | ✅ PASS |
+| 91b | 房主与观众通过信令完成握手、hash 校验并收发 sync | audience join 成功且收到 host 的 `sync` 消息 | ✅ PASS |
+| 91c | hash 不一致时拒绝观众加入 | 抛出“影片文件不一致，无法加入房间” | ✅ PASS |
 
 ---
 
@@ -271,8 +312,8 @@
 
 | 编号 | 测试名称 | 预期结果 | 状态 |
 |------|----------|----------|------|
-| 79 | 活动房间客户端数量变化时发送 host 状态 | role/port/clients 正确回传 | ✅ PASS |
-| 80 | 房间关闭后旧 client-left 事件不访问失效 syncServer | 不抛异常且不发送状态 | ✅ PASS |
+| 92 | 活动房间客户端数量变化时发送 host 状态 | role/port/clients 正确回传 | ✅ PASS |
+| 93 | 房间关闭后旧 client-left 事件不访问失效 syncServer | 不抛异常且不发送状态 | ✅ PASS |
 
 ---
 
@@ -282,10 +323,10 @@
 
 | 编号 | 测试名称 | 预期结果 | 状态 |
 |------|----------|----------|------|
-| 81 | 环境变量优先于 .env 文件 | 不读取 `.env` 即返回环境变量 | ✅ PASS |
-| 82 | 从项目根目录 .env 读取配置 | 返回根目录 `.env` 中的测试路径 | ✅ PASS |
-| 83 | .env 缺失时返回空配置 | mpvPath/videoPath 均为 null | ✅ PASS |
-| 84 | 仅在路径都存在时运行集成测试 | shouldRunIntegration 正确判断 | ✅ PASS |
+| 94 | 环境变量优先于 .env 文件 | 不读取 `.env` 即返回环境变量 | ✅ PASS |
+| 95 | 从项目根目录 .env 读取配置 | 返回根目录 `.env` 中的测试路径 | ✅ PASS |
+| 96 | .env 缺失时返回空配置 | mpvPath/videoPath 均为 null | ✅ PASS |
+| 97 | 仅在路径都存在时运行集成测试 | shouldRunIntegration 正确判断 | ✅ PASS |
 
 ---
 
@@ -314,17 +355,95 @@ npm test
 npm test -- --testPathPattern="integration"
 ```
 
+## WebRTC 信令 Worker 测试
+
+**文件:** `worker/test/stun-config.test.js`
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| W1 | 默认使用 Cloudflare STUN 配置 | host=stun.cloudflare.com, port=3478 | ✅ PASS |
+| W2 | 接受自定义 STUN host/port | 返回规范化后的自定义配置 | ✅ PASS |
+| W3 | 拒绝非法 STUN host | 抛出 host 非法错误 | ✅ PASS |
+| W4 | 拒绝非法 STUN port | 抛出 port 非法错误 | ✅ PASS |
+
+**文件:** `worker/test/room-service.test.js`
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| W5 | 创建房间记录时保存 hash 与 STUN 配置 | password 以 hash 保存，STUN 配置正确 | ✅ PASS |
+| W6 | 创建房间记录时默认使用 Cloudflare STUN | 返回默认 STUN 配置 | ✅ PASS |
+| W7 | 创建 audience 会话后可通过 token 找回 peer | token -> peerId 映射正确 | ✅ PASS |
+| W8 | 默认第 9 个 audience 被拒绝 | 抛出 `Room audience capacity reached` | ✅ PASS |
+
+**文件:** `worker/test/room-lifecycle.test.js`
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| W9 | 新房间进入 pending 状态 | expiresAt = createdAt + pending TTL | ✅ PASS |
+| W10 | host 连接后进入 active 状态 | hostConnectedAt/activatedAt 正确记录 | ✅ PASS |
+| W11 | host 断开后进入 grace 状态 | expiresAt 切换到 host 重连宽限期 | ✅ PASS |
+| W12 | 活动触发不会延长 active 最大寿命 | expiresAt 保持 max lifetime 上限 | ✅ PASS |
+| W13 | 到达 expiresAt 时应过期 | `shouldExpireRoom()` 返回 true | ✅ PASS |
+| W14 | closeRoom 立即关闭房间 | status=closed 且 expiresAt=now | ✅ PASS |
+
+**文件:** `worker/test/room-signaling.test.js`
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| W15 | audience 首次连接时 host 收到 peer-joined | host 收到 join 通知 | ✅ PASS |
+| W16 | audience 重连时 host 收到 peer-online | host 收到 online 通知 | ✅ PASS |
+| W17 | host 重连时收到当前在线 peer 列表 | welcome.resumed=true 且 peers 正确 | ✅ PASS |
+| W18 | host 的 offer 转发到目标 audience | audience 收到 sourcePeerId=host 的 offer | ✅ PASS |
+| W19 | audience 的 answer 转发回 host | host 收到 sourcePeerId=peerId 的 answer | ✅ PASS |
+| W20 | 非法消息类型被拒绝 | 发送 `error` 消息 | ✅ PASS |
+| W21 | audience 断线时 host 收到 peer-offline | host 收到 offline 通知 | ✅ PASS |
+
+**文件:** `worker/test/worker-app.test.js`
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| W22 | 创建房间路由转发到目标 DO | 返回 201 与 hostToken | ✅ PASS |
+| W22a | 创建房间时优先使用调用方提供的 roomId | DO 名称与 createRoom payload 使用自定义值 | ✅ PASS |
+| W23 | 启用 API token 时未携带 Bearer token 拒绝创建房间 | 返回 401 Unauthorized | ✅ PASS |
+| W24 | 启用 API token 时可成功加入房间 | Bearer token 正确时返回 200 | ✅ PASS |
+| W25 | 加入房间路由转发到目标 DO | 返回 audience 身份、peerId、peerToken | ✅ PASS |
+| W25a | join 路由会解码 URL 编码后的 roomId | `my%20room` 被解码为 `my room` | ✅ PASS |
+| W26 | 错误密码沿用 DO 返回的拒绝信息 | 返回 403 Invalid room password | ✅ PASS |
+| W27 | 房间满员时返回 409 | 返回 `Room audience capacity reached` | ✅ PASS |
+| W28 | 非法 JSON 创建请求被拒绝 | 返回 400 Invalid JSON body | ✅ PASS |
+| W29 | join 路由拒绝非 POST 方法 | 返回 405 且 Allow=POST | ✅ PASS |
+| W30 | WebSocket 路由转发到目标 DO | DO 收到原始 upgrade 请求 | ✅ PASS |
+| W30a | WebSocket 路由会解码 URL 编码后的 roomId | `my%20room` 被解码为 `my room` | ✅ PASS |
+| W31 | WebSocket 路由要求 room token | 缺少 token 返回 400 | ✅ PASS |
+| W32 | WebSocket 路由要求 websocket upgrade | 非 upgrade 请求返回 426 | ✅ PASS |
+
+### Worker 子项目运行方式
+
+```bash
+cd worker
+npm test
+```
+
+说明：
+
+- 根项目 `npm test` 使用 Jest，仅运行桌面端测试
+- `worker/` 子项目使用 `node --test`，单独运行 Cloudflare 信令测试
+
 ---
 
 ## 测试结果汇总
 
 | 指标 | 数量 |
 |------|------|
-| 总测试数 | 106 |
-| 通过 | 106 |
+| 主项目测试数 | 128 |
+| 主项目通过 | 128 |
+| Worker 测试数 | 35 |
+| Worker 通过 | 35 |
+| 总测试数 | 163 |
+| 总通过 | 163 |
 | 失败 | 0 |
 | 跳过 | 0 |
 
-**最后运行时间**: 2026-04-30
+**最后运行时间**: 2026-05-01
 
-**最后验证环境**: Windows / Electron 开发环境（真实 MPV 集成测试与局域网联机验证通过）
+**最后验证环境**: Windows / Electron 开发环境 + Cloudflare Worker 本地 `wrangler dev` 环境（真实 MPV 集成测试、局域网联机验证、Worker 黑盒信令验证通过）

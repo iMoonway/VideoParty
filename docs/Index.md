@@ -28,6 +28,15 @@
 - `docs/host-sync-status-api.md`
   - 房主状态回传与过期房间事件防护
 
+### WebRTC 远端同步 API
+
+- `docs/webrtc-local-test-api.md`
+  - 主项目内的 `STUN-only` 配置与本地 WebRTC 测试客户端接口
+- `docs/webrtc-sync-room-api.md`
+  - 桌面端 WebRTC 房间客户端，负责 Worker 房间创建/加入、信令、hash 校验与 DataChannel 同步
+- `docs/webrtc-signal-worker-api.md`
+  - Cloudflare Worker + Durable Object 信令服务，负责房间创建、加入、鉴权、TTL、WebSocket 转发与房间人数限制
+
 ### 测试与追踪文档
 
 - `docs/test-cases.md`
@@ -42,7 +51,7 @@
 - `preload.js`
   - 暴露 `electronAPI`，隔离渲染层与 Node 能力
 - `renderer.js`
-  - 管理按钮交互、状态展示、轮询播放信息
+  - 管理按钮交互、状态展示、轮询播放信息，以及 WebRTC 的信令地址 / token / 房间号 / 密码输入
 - `src/mpv-launcher.js`
   - 处理 MPV 可执行文件选择、启动参数、进程关闭
 - `src/mpv-client.js`
@@ -57,6 +66,12 @@
   - 本地文件 hash 计算，供局域网连接握手校验
 - `src/host-sync-status.js`
   - 将房主状态回传逻辑与“过期 SyncServer 事件忽略”规则封装为独立模块
+- `worker/src/index.js` / `worker/src/*.js`
+  - 远端 `WebRTC` 信令子项目，使用 Cloudflare Worker + Durable Object 提供房间、token、WebSocket 与生命周期管理
+- `src/webrtc-ice-config.js` / `src/webrtc-test-client.js`
+  - 主项目内的 `STUN-only` WebRTC 最小测试基础设施，供后续 Electron 接入前先验证握手与消息收发
+- `src/webrtc-sync-room.js`
+  - 桌面端 WebRTC 房间客户端，管理 Worker HTTP/WS 信令、PeerConnection、DataChannel 与文件 hash 校验
 
 ## 模块关系
 
@@ -70,11 +85,12 @@
 ### 调用关系
 
 - `renderer.js` 仅调用 `window.electronAPI.*`
-- `preload.js` 将渲染层请求转成 IPC (`ipcRenderer.invoke`)
+- `preload.js` 将渲染层请求转成 IPC (`ipcRenderer.invoke`)，并持有 WebRTC 房间实例
 - `main.js` 接收 IPC 后调用各业务模块：
   - 播放链路：`mpv-launcher` -> `mpv-client` -> `playback-status`
   - 房主链路：`sync-server` + `host-sync-status` + `mpv-client`（广播 timePos/paused/duration）
   - 观众链路：`sync-client` -> `mpv-client`（应用 seek/pause）
+  - WebRTC 链路：`renderer.js` -> `preload.js` -> `webrtc-sync-room` + `main.js`（播放状态轮询 / 应用同步）
 
 ### 时序概览
 
@@ -97,3 +113,12 @@
 1. `renderer.js` 触发 `close-room`
 2. `main.js` 停止同步连接并关闭 MPV
 3. 状态回传渲染层，按钮与通知区恢复初始态
+
+### WebRTC 远端房间
+
+1. `renderer.js` 在 WebRTC 模式下采集信令服务器地址、API token、房间号和房间密码，并调用 `window.electronAPI.*`
+2. `preload.js` 使用 `src/webrtc-sync-room.js` 调用 Worker `POST /api/rooms` 或 `POST /api/rooms/:roomId/join`
+3. Worker 校验入口 Bearer token 后路由到对应 `RoomDurableObject`
+4. DO 签发 `hostToken` / `peerToken`，并返回 STUN 配置
+5. 客户端通过 `GET /ws/rooms/:roomId?token=...` 建立 WebSocket 信令连接，转发 `offer` / `answer` / `ice-candidate`
+6. host 与 audience 建立 `videoparty-sync` DataChannel，先完成文件 hash 校验，再同步播放进度
