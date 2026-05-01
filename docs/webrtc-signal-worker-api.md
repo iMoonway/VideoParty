@@ -1,0 +1,218 @@
+# WebRTC 信令 Worker API
+
+本文档描述 `worker/` 子项目中的 Cloudflare Worker + Durable Object 信令服务接口、状态规则与本地开发方式。
+
+## 目标
+
+- 为远端 `WebRTC` 模式提供房间创建、加入与信令转发能力
+- 默认使用 `STUN-only` 策略，不下发 `TURN`
+- 通过 `Worker` 做入口鉴权，通过 `Durable Object` 维护单房间状态
+
+## 项目结构
+
+- `worker/src/index.js`
+  - Worker 入口与 `RoomDurableObject` 实现
+- `worker/src/worker-app.js`
+  - HTTP 路由、Bearer 鉴权、WebSocket 路由转发
+- `worker/src/room-service.js`
+  - 房间记录、密码哈希、token 与 audience 配额管理
+- `worker/src/room-signaling.js`
+  - `offer` / `answer` / `ice-candidate` 消息转发规则
+- `worker/src/room-lifecycle.js`
+  - 房间状态机、TTL 与过期判断
+- `worker/src/stun-config.js`
+  - 自定义 / 默认 `STUN` 配置规范化
+
+## HTTP 接口
+
+### `POST /api/rooms`
+
+创建房间。
+
+请求头：
+
+- `Authorization: Bearer <VIDEO_PARTY_API_TOKEN>`
+  - 仅当 Worker 环境变量配置了 `VIDEO_PARTY_API_TOKEN` 时必填
+- `Content-Type: application/json`
+
+请求体：
+
+```json
+{
+  "password": "secret-pass",
+  "stunServer": {
+    "host": "stun.cloudflare.com",
+    "port": 3478
+  }
+}
+```
+
+返回体：
+
+```json
+{
+  "success": true,
+  "roomId": "be1a336bfda6",
+  "hostToken": "6067e46d911d4388ab5f6636c84c95ff",
+  "stunServer": {
+    "host": "stun.cloudflare.com",
+    "port": 3478
+  }
+}
+```
+
+说明：
+
+- `password` 用于房间加入校验，不会以明文形式持久化
+- `hostToken` 仅发给房主，用于后续 WebSocket 建连
+- 未传 `stunServer` 时默认使用 `stun.cloudflare.com:3478`
+
+### `POST /api/rooms/:roomId/join`
+
+加入房间。
+
+请求头：
+
+- `Authorization: Bearer <VIDEO_PARTY_API_TOKEN>`
+  - 仅当 Worker 环境变量配置了 `VIDEO_PARTY_API_TOKEN` 时必填
+- `Content-Type: application/json`
+
+请求体：
+
+```json
+{
+  "password": "secret-pass"
+}
+```
+
+成功返回：
+
+```json
+{
+  "success": true,
+  "roomId": "be1a336bfda6",
+  "role": "audience",
+  "peerId": "a16b8bc9394a",
+  "peerToken": "54ede52da42042e291fe128043d23301",
+  "stunServer": {
+    "host": "stun.cloudflare.com",
+    "port": 3478
+  }
+}
+```
+
+失败返回：
+
+- `403`: `Invalid room password`
+- `404`: `Room not found`
+- `409`: `Room audience capacity reached`
+
+说明：
+
+- 每个房间固定限制为 `1 host + 8 audience`
+- `peerToken` 用于 audience 后续 WebSocket 建连与断线重连
+- 旧 token 的重连不受 audience 容量上限影响
+
+### `GET /ws/rooms/:roomId?token=...`
+
+建立房间级 WebSocket 信令连接。
+
+要求：
+
+- 请求必须是 `Upgrade: websocket`
+- `token` 必填
+- `token` 必须等于 `hostToken` 或某个已签发的 `peerToken`
+
+说明：
+
+- WebSocket 连接阶段不再要求全局 `API token`
+- 全局入口鉴权只放在房间创建 / 加入接口上
+
+## 信令消息
+
+### Worker -> 客户端
+
+- `welcome`
+  - host 首次连接：`{ type, role: "host", peerId: "host", peers: [] }`
+  - host 重连：额外带 `resumed: true`
+  - audience 连接：`{ type, role: "audience", peerId }`
+- `peer-joined`
+  - 新 audience 首次接入时发给 host
+- `peer-offline`
+  - audience 断开时发给 host
+- `peer-online`
+  - audience 使用原 token 重连时发给 host
+- `offer`
+  - host -> audience 转发后下发
+- `answer`
+  - audience -> host 转发后下发
+- `ice-candidate`
+  - 按 source/target 方向转发
+- `error`
+  - 消息类型非法、目标 peer 不存在等错误
+- `room-closing`
+  - 房间过期关闭前广播给在线连接
+
+### 客户端 -> Worker
+
+- host 可发送：
+  - `offer`
+  - `ice-candidate`
+- audience 可发送：
+  - `answer`
+  - `ice-candidate`
+
+## 房间状态机
+
+房间生命周期由 `worker/src/room-lifecycle.js` 管理。
+
+- `pending`
+  - 房间已创建，但 host 尚未完成 WebSocket 接入
+  - TTL: `10 分钟`
+- `active`
+  - host 已连接，房间正常工作
+  - 最大寿命: `4 小时`
+- `grace`
+  - host 掉线后的重连宽限期
+  - TTL: `5 分钟`
+- `closed`
+  - 房间被显式关闭或超时回收
+
+`Durable Object` 通过 `ctx.storage.setAlarm()` 注册下一次过期检查，超时后会：
+
+- 向在线连接发送 `room-closing`
+- 主动关闭 socket
+- 清空房间存储
+
+## 重连与唯一性规则
+
+- 每个房间只有一个 host 身份，由 `hostToken` 唯一标识
+- 同一 `hostToken` 的新连接会替换旧 host socket
+- audience 使用原 `peerToken` 重连时，保留原 `peerId`
+- 重连只恢复身份和房间上下文，不恢复旧的 `offer/answer` 协商状态
+- 客户端重连后，应重新发起 `offer/answer/ice-candidate` 流程
+
+## 本地开发
+
+在 `worker/` 目录下：
+
+```bash
+npm run dev
+```
+
+本地测试：
+
+```bash
+npm test
+```
+
+如果需要启用入口鉴权：
+
+```bash
+npx wrangler secret put VIDEO_PARTY_API_TOKEN
+```
+
+本地默认地址：
+
+- `http://127.0.0.1:8787`
+- `ws://127.0.0.1:8787`

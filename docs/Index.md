@@ -28,6 +28,13 @@
 - `docs/host-sync-status-api.md`
   - 房主状态回传与过期房间事件防护
 
+### WebRTC 远端同步 API
+
+- `docs/webrtc-local-test-api.md`
+  - 主项目内的 `STUN-only` 配置与本地 WebRTC 测试客户端接口
+- `docs/webrtc-signal-worker-api.md`
+  - Cloudflare Worker + Durable Object 信令服务，负责房间创建、加入、鉴权、TTL、WebSocket 转发与房间人数限制
+
 ### 测试与追踪文档
 
 - `docs/test-cases.md`
@@ -57,6 +64,10 @@
   - 本地文件 hash 计算，供局域网连接握手校验
 - `src/host-sync-status.js`
   - 将房主状态回传逻辑与“过期 SyncServer 事件忽略”规则封装为独立模块
+- `worker/src/index.js` / `worker/src/*.js`
+  - 远端 `WebRTC` 信令子项目，使用 Cloudflare Worker + Durable Object 提供房间、token、WebSocket 与生命周期管理
+- `src/webrtc-ice-config.js` / `src/webrtc-test-client.js`
+  - 主项目内的 `STUN-only` WebRTC 最小测试基础设施，供后续 Electron 接入前先验证握手与消息收发
 
 ## 模块关系
 
@@ -97,3 +108,11 @@
 1. `renderer.js` 触发 `close-room`
 2. `main.js` 停止同步连接并关闭 MPV
 3. 状态回传渲染层，按钮与通知区恢复初始态
+
+### WebRTC 远端房间
+
+1. 客户端调用 Worker `POST /api/rooms` 或 `POST /api/rooms/:roomId/join`
+2. Worker 校验入口 Bearer token 后路由到对应 `RoomDurableObject`
+3. DO 签发 `hostToken` / `peerToken`，并返回 STUN 配置
+4. 客户端通过 `GET /ws/rooms/:roomId?token=...` 建立 WebSocket 信令连接
+5. DO 在房间内转发 `offer` / `answer` / `ice-candidate`，并通过 alarm 管理 TTL / host 重连宽限期
