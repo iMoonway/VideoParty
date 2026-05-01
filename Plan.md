@@ -2,8 +2,8 @@
 
 ## Current Status
 **日期**: 2026-05-01  
-**阶段**: 第三阶段 - WebRTC 远端同步信令服务（开发中）  
-**测试**: 主项目 119 条测试（119 通过） + Worker 子项目 32 条测试（32 通过），总计 151 条测试全部通过；最新一次验证环境为 Windows / `wrangler dev`，真实 MPV、局域网联机与 Worker 黑盒信令验证已通过
+**阶段**: 第三阶段 - WebRTC 远端同步接入（开发中）  
+**测试**: 主项目 128 条测试（128 通过） + Worker 子项目 35 条测试（35 通过），总计 163 条测试全部通过；最新一次验证环境为 Windows / 本地 Electron + 本地信令 Worker，真实 MPV 集成、局域网联机与主项目 WebRTC 单元链路验证已通过
 
 ## 已完成功能
 
@@ -44,6 +44,12 @@
 - [x] host / audience 重连恢复事件（`peer-offline` / `peer-online`）
 - [x] host 唯一性与同 token 替换策略
 - [x] 房间人数限制（`1 host + 8 audience`）
+- [x] 桌面端 WebRTC 模式 UI 接入（信令服务器地址 + 房间号）
+- [x] WebRTC 模式可选 API token 与房间密码输入
+- [x] `preload.js` 接入 Worker 创建 / 加入房间与 WebSocket 信令
+- [x] host / audience `offer` / `answer` / `ice-candidate` 协商与 `videoparty-sync` DataChannel 打通
+- [x] WebRTC 模式文件 hash 校验与同步消息收发
+- [x] 房主自定义房间号创建与 URL 编码 roomId 兼容
 
 ## 待完成功能
 
@@ -54,9 +60,9 @@
 - [ ] 观众禁止控制进度
 
 ### 远端同步（额外目标）
-- [ ] Electron 主流程接入 Worker 房间创建 / 加入接口
-- [ ] WebRTC 最小客户端与 Worker 信令联调接入
-- [ ] `offer` / `answer` / `ice-candidate` 与 Electron 播放同步链路打通
+- [x] Electron 桌面端接入 Worker 房间创建 / 加入接口
+- [x] WebRTC 最小客户端与 Worker 信令联调接入
+- [x] `offer` / `answer` / `ice-candidate` 与桌面端播放同步链路打通
 - [ ] 房间关闭与显式销毁接口
 - [ ] 更细粒度的 WebSocket 消息防滥用限制
 

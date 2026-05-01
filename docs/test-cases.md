@@ -262,7 +262,11 @@
 | 76 | 房主第二次点击关闭按钮时不再重复开启 MPV | 调用 closeRoom，不再调用 hostRoom | ✅ PASS |
 | 77 | MPV 关闭通知后按钮文案及时恢复 | host 按钮恢复为“开启房间并播放” | ✅ PASS |
 | 78 | role=none 时不在同步状态区重复显示消息 | 同步状态区为空，状态栏显示消息 | ✅ PASS |
-| 79 | 切换到 WebRTC 模式时不再提示暂未开放 | 状态栏不显示“暂未开放”，且保留 STUN 地址输入 | ✅ PASS |
+| 79 | 切换到 WebRTC 模式时显示房间号输入并保留信令服务器地址 | 房间号输入显示，信令服务器地址不被清空 | ✅ PASS |
+| 79aa | 选择视频文件只更新输入框不触发播放 | 不调用 `startPlayback()`/建房/入房 | ✅ PASS |
+| 79ab | 局域网模式地址留空时仅本地播放 | 调用 `startPlayback()`，不调用 `joinRoom()` | ✅ PASS |
+| 79a | WebRTC 模式下连接按钮走远端 join 链路 | 调用 `joinWebRTCRoom()`，并透传房间密码与 API token | ✅ PASS |
+| 79b | WebRTC 模式下房主按钮走远端 host 链路 | 调用 `hostWebRTCRoom()`，并透传房间密码与 API token | ✅ PASS |
 
 ---
 
@@ -289,6 +293,16 @@
 | 89 | 支持自定义 STUN 地址与端口 | `iceServers` 为自定义 STUN | ✅ PASS |
 | 90 | 两个本地测试客户端可完成最小 offer/answer 握手 | `offer` / `answer` 均成功交换 | ✅ PASS |
 | 91 | 握手后可通过同步通道收发 JSON 消息 | 对端收到解析后的同步对象 | ✅ PASS |
+
+**文件:** `test/webrtc-sync-room.test.js`
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| 91a | 规范化裸信令服务器地址 | `127.0.0.1:8787` 规范化为 `http://127.0.0.1:8787` | ✅ PASS |
+| 91aa | 房主创建房间时透传自定义 roomId | `POST /api/rooms` 请求体包含 `roomId` | ✅ PASS |
+| 91ab | WebRTC 创建/加入请求透传密码与 API token | 请求头带 `Authorization`，请求体带 `password` | ✅ PASS |
+| 91b | 房主与观众通过信令完成握手、hash 校验并收发 sync | audience join 成功且收到 host 的 `sync` 消息 | ✅ PASS |
+| 91c | hash 不一致时拒绝观众加入 | 抛出“影片文件不一致，无法加入房间” | ✅ PASS |
 
 ---
 
@@ -389,14 +403,17 @@ npm test -- --testPathPattern="integration"
 | 编号 | 测试名称 | 预期结果 | 状态 |
 |------|----------|----------|------|
 | W22 | 创建房间路由转发到目标 DO | 返回 201 与 hostToken | ✅ PASS |
+| W22a | 创建房间时优先使用调用方提供的 roomId | DO 名称与 createRoom payload 使用自定义值 | ✅ PASS |
 | W23 | 启用 API token 时未携带 Bearer token 拒绝创建房间 | 返回 401 Unauthorized | ✅ PASS |
 | W24 | 启用 API token 时可成功加入房间 | Bearer token 正确时返回 200 | ✅ PASS |
 | W25 | 加入房间路由转发到目标 DO | 返回 audience 身份、peerId、peerToken | ✅ PASS |
+| W25a | join 路由会解码 URL 编码后的 roomId | `my%20room` 被解码为 `my room` | ✅ PASS |
 | W26 | 错误密码沿用 DO 返回的拒绝信息 | 返回 403 Invalid room password | ✅ PASS |
 | W27 | 房间满员时返回 409 | 返回 `Room audience capacity reached` | ✅ PASS |
 | W28 | 非法 JSON 创建请求被拒绝 | 返回 400 Invalid JSON body | ✅ PASS |
 | W29 | join 路由拒绝非 POST 方法 | 返回 405 且 Allow=POST | ✅ PASS |
 | W30 | WebSocket 路由转发到目标 DO | DO 收到原始 upgrade 请求 | ✅ PASS |
+| W30a | WebSocket 路由会解码 URL 编码后的 roomId | `my%20room` 被解码为 `my room` | ✅ PASS |
 | W31 | WebSocket 路由要求 room token | 缺少 token 返回 400 | ✅ PASS |
 | W32 | WebSocket 路由要求 websocket upgrade | 非 upgrade 请求返回 426 | ✅ PASS |
 
@@ -418,12 +435,12 @@ npm test
 
 | 指标 | 数量 |
 |------|------|
-| 主项目测试数 | 119 |
-| 主项目通过 | 119 |
-| Worker 测试数 | 32 |
-| Worker 通过 | 32 |
-| 总测试数 | 151 |
-| 总通过 | 151 |
+| 主项目测试数 | 128 |
+| 主项目通过 | 128 |
+| Worker 测试数 | 35 |
+| Worker 通过 | 35 |
+| 总测试数 | 163 |
+| 总通过 | 163 |
 | 失败 | 0 |
 | 跳过 | 0 |
 
