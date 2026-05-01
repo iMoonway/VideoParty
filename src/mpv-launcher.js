@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { spawn, execFile } = require('child_process');
 
 class MPVLauncher {
@@ -33,12 +34,26 @@ class MPVLauncher {
       }
 
       let settled = false;
+      let exitTimeoutId = null;
+      let finalizeTimeoutId = null;
 
       const finish = (result) => {
         if (settled) {
           return;
         }
         settled = true;
+        processHandle.removeListener('exit', onExit);
+
+        if (exitTimeoutId) {
+          clearTimeout(exitTimeoutId);
+          exitTimeoutId = null;
+        }
+
+        if (finalizeTimeoutId) {
+          clearTimeout(finalizeTimeoutId);
+          finalizeTimeoutId = null;
+        }
+
         resolve(result);
       };
 
@@ -51,14 +66,12 @@ class MPVLauncher {
       try {
         processHandle.kill();
       } catch (error) {
-        processHandle.removeListener('exit', onExit);
         finish(false);
         return;
       }
 
-      setTimeout(() => {
+      exitTimeoutId = setTimeout(() => {
         if (processHandle.killed || processHandle.exitCode !== null) {
-          processHandle.removeListener('exit', onExit);
           finish(true);
           return;
         }
@@ -71,8 +84,7 @@ class MPVLauncher {
           } catch (error) {
           }
 
-          setTimeout(() => {
-            processHandle.removeListener('exit', onExit);
+          finalizeTimeoutId = setTimeout(() => {
             finish(processHandle.killed || processHandle.exitCode !== null);
           }, 300);
         });
@@ -152,11 +164,12 @@ class MPVLauncher {
     const isExecutablePath = normalizedPath.endsWith('mpvnet.com') || normalizedPath.endsWith('mpvnet.exe');
     const mpvExecutable = this.resolveLaunchExecutablePath(mpvPath) || this.resolveExecutablePath(mpvPath) || (isExecutablePath ? mpvPath : path.join(mpvPath, 'mpvnet.exe'));
 
-    const pipeName = `\\\\.\\pipe\\mpvsocket-${Date.now()}`;
+    const pipeName = this.buildPipeName();
     const ipcServer = `--input-ipc-server=${pipeName}`;
 
     const args = [
       '--no-terminal',
+      '--process-instance=multi',
       '--pause=yes',
       '--keep-open=yes',
       '--keep-open-pause=yes',
@@ -173,6 +186,20 @@ class MPVLauncher {
       args,
       pipeName
     };
+  }
+
+  static buildPipeName() {
+    const timestamp = Date.now();
+    const pid = Number.isInteger(process.pid) && process.pid > 0 ? process.pid : 0;
+
+    let randomPart;
+    try {
+      randomPart = crypto.randomBytes(4).toString('hex');
+    } catch (error) {
+      randomPart = Math.random().toString(16).slice(2, 10).padEnd(8, '0').slice(0, 8);
+    }
+
+    return `\\\\.\\pipe\\mpvsocket-${timestamp}-${pid}-${randomPart}`;
   }
 
   static async launch(mpvPath, videoPath = null) {

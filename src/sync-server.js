@@ -6,11 +6,41 @@ class SyncServer extends EventEmitter {
   constructor(options = {}) {
     super();
     this.port = options.port || 0;
+    this.hostFileHash = typeof options.hostFileHash === 'string' && options.hostFileHash ? options.hostFileHash : null;
     this.server = null;
     this.wss = null;
     this.clients = new Map();
     this.clientIdCounter = 0;
     this.listening = false;
+  }
+
+  setHostFileHash(fileHash) {
+    this.hostFileHash = typeof fileHash === 'string' && fileHash ? fileHash : null;
+  }
+
+  buildHashVerifyResult(clientHash) {
+    if (!this.hostFileHash) {
+      return {
+        type: 'verify-file-hash-result',
+        matched: false,
+        reason: 'host_hash_missing'
+      };
+    }
+
+    if (typeof clientHash !== 'string' || !clientHash) {
+      return {
+        type: 'verify-file-hash-result',
+        matched: false,
+        reason: 'invalid_client_hash'
+      };
+    }
+
+    const matched = clientHash === this.hostFileHash;
+    return {
+      type: 'verify-file-hash-result',
+      matched,
+      reason: matched ? null : 'hash_mismatch'
+    };
   }
 
   start(callback) {
@@ -34,6 +64,12 @@ class SyncServer extends EventEmitter {
         if (msg.type === 'ping') {
           const pong = JSON.stringify({ type: 'pong', ts: msg.ts, serverTs: Date.now() });
           ws.send(pong);
+          return;
+        }
+
+        if (msg.type === 'verify-file-hash') {
+          const result = this.buildHashVerifyResult(msg.hash);
+          ws.send(JSON.stringify(result));
           return;
         }
 

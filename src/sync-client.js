@@ -64,6 +64,45 @@ class SyncClient extends EventEmitter {
     this.send({ type: 'ping', ts: Date.now() });
   }
 
+  verifyFileHash(fileHash, timeoutMs = 3000) {
+    return new Promise((resolve, reject) => {
+      if (!this.ws || !this.connected) {
+        reject(new Error('未连接到同步服务端'));
+        return;
+      }
+
+      if (typeof fileHash !== 'string' || !fileHash) {
+        reject(new Error('文件 hash 无效'));
+        return;
+      }
+
+      const onMessage = (data) => {
+        if (!data || data.type !== 'verify-file-hash-result') {
+          return;
+        }
+        cleanup();
+        resolve(data);
+      };
+
+      const cleanup = () => {
+        clearTimeout(timer);
+        this.removeListener('message', onMessage);
+      };
+
+      const timer = setTimeout(() => {
+        cleanup();
+        reject(new Error('文件 hash 校验超时'));
+      }, timeoutMs);
+
+      this.on('message', onMessage);
+
+      if (!this.send({ type: 'verify-file-hash', hash: fileHash })) {
+        cleanup();
+        reject(new Error('发送文件 hash 校验请求失败'));
+      }
+    });
+  }
+
   disconnect() {
     if (this.ws) {
       this.ws.close();

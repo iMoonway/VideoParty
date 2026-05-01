@@ -112,4 +112,34 @@ describe('SyncClient', () => {
     const result = client.send({ type: 'test' });
     expect(result).toBe(false);
   });
+
+  test('verifyFileHash resolves matched=true when host hash is same', (done) => {
+    server = new SyncServer({ port: 0, hostFileHash: 'same-hash' });
+    server.start(() => {
+      client = new SyncClient();
+      client.connect('127.0.0.1', server.port, async () => {
+        const result = await client.verifyFileHash('same-hash', 500);
+        expect(result.matched).toBe(true);
+        done();
+      });
+    });
+  });
+
+  test('verifyFileHash resolves matched=false when host hash differs', (done) => {
+    server = new SyncServer({ port: 0, hostFileHash: 'host-hash' });
+    server.start(() => {
+      client = new SyncClient();
+      client.connect('127.0.0.1', server.port, async () => {
+        const result = await client.verifyFileHash('client-hash', 500);
+        expect(result.matched).toBe(false);
+        expect(result.reason).toBe('hash_mismatch');
+        done();
+      });
+    });
+  });
+
+  test('verifyFileHash rejects when not connected', async () => {
+    client = new SyncClient();
+    await expect(client.verifyFileHash('abc123')).rejects.toThrow('未连接到同步服务端');
+  });
 });

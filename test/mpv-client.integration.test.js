@@ -1,42 +1,12 @@
 const path = require('path');
-const fs = require('fs');
 const MPVClient = require('../src/mpv-client');
 const MPVLauncher = require('../src/mpv-launcher');
 
-function loadEnvConfig() {
-  if (process.env.TEST_MPV_PATH && process.env.TEST_VIDEO_PATH) {
-    return { mpvPath: process.env.TEST_MPV_PATH, videoPath: process.env.TEST_VIDEO_PATH };
-  }
-
-  const envPath = path.join(__dirname, '..', '.env');
-  if (!fs.existsSync(envPath)) {
-    return { mpvPath: null, videoPath: null };
-  }
-
-  const envContent = fs.readFileSync(envPath, 'utf-8');
-  const config = {};
-  envContent.split('\n').forEach(line => {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) return;
-    const match = trimmed.match(/^(\w+)\s*=\s*"?([^"]*)"?/);
-    if (match) {
-      config[match[1]] = match[2];
-    }
-  });
-
-  return {
-    mpvPath: config.TEST_MPV_PATH || null,
-    videoPath: config.TEST_VIDEO_PATH || null
-  };
-}
+const { loadEnvConfig, shouldRunIntegration } = require('./test-env');
 
 const { mpvPath: TEST_MPV_PATH, videoPath: TEST_VIDEO_PATH } = loadEnvConfig();
-const shouldRun = shouldRunIntegration();
 
-function shouldRunIntegration() {
-  return !!(TEST_MPV_PATH && TEST_VIDEO_PATH &&
-    fs.existsSync(TEST_MPV_PATH) && fs.existsSync(TEST_VIDEO_PATH));
-}
+const shouldRun = shouldRunIntegration({ mpvPath: TEST_MPV_PATH, videoPath: TEST_VIDEO_PATH });
 
 const describeIf = shouldRun ? describe : describe.skip;
 

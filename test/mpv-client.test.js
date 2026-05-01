@@ -4,6 +4,7 @@ const { spawn } = require('child_process');
 const net = require('net');
 const MPVClient = require('../src/mpv-client');
 const MPVLauncher = require('../src/mpv-launcher');
+const { loadEnvConfig, shouldRunIntegration } = require('./test-env');
 
 jest.mock('net', () => {
   let mockSocketInstance = null;
@@ -31,42 +32,10 @@ jest.mock('net', () => {
   };
 });
 
-function loadEnvConfig() {
-  if (process.env.TEST_MPV_PATH && process.env.TEST_VIDEO_PATH) {
-    return { mpvPath: process.env.TEST_MPV_PATH, videoPath: process.env.TEST_VIDEO_PATH };
-  }
-
-  const envPath = path.join(__dirname, '..', 'eval_file', '.env');
-  if (!fs.existsSync(envPath)) {
-    return { mpvPath: null, videoPath: null };
-  }
-
-  const envContent = fs.readFileSync(envPath, 'utf-8');
-  const config = {};
-  envContent.split('\n').forEach(line => {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) return;
-    const match = trimmed.match(/^(\w+)\s*=\s*"?([^"]*)"?/);
-    if (match) {
-      config[match[1]] = match[2];
-    }
-  });
-
-  return {
-    mpvPath: config.TEST_MPV_PATH || null,
-    videoPath: config.TEST_VIDEO_PATH || null
-  };
-}
-
 const { mpvPath: TEST_MPV_PATH, videoPath: TEST_VIDEO_PATH } = loadEnvConfig();
 
-function shouldRunIntegration() {
-  return !!(TEST_MPV_PATH && TEST_VIDEO_PATH &&
-    fs.existsSync(TEST_MPV_PATH) && fs.existsSync(TEST_VIDEO_PATH));
-}
-
 function describeIntegration(description, fn) {
-  if (shouldRunIntegration()) {
+  if (shouldRunIntegration({ mpvPath: TEST_MPV_PATH, videoPath: TEST_VIDEO_PATH })) {
     describe(description, fn);
   } else {
     describe.skip(description + ' (需要设置 TEST_MPV_PATH 和 TEST_VIDEO_PATH 环境变量)', fn);

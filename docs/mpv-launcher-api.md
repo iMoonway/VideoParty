@@ -48,7 +48,7 @@
 {
   command: string,    // MPV 可执行文件路径
   args: string[],     // 启动参数（包含 --pause/--keep-open 等控制项）
-  pipeName: string    // 命名管道路径
+  pipeName: string    // 命名管道路径（格式: \\.\pipe\mpvsocket-<timestamp>-<pid>-<randomHex>）
 }
 ```
 
@@ -66,6 +66,7 @@
 **返回:** `Promise<{ process: ChildProcess, pipeName: string }>` - 包含 MPV 子进程对象和命名管道路径
 
 **启动策略:**
+- 默认附加 `--process-instance=multi`，强制每次启动创建独立的 `mpv.net` 进程，避免多个 VideoParty 实例复用同一播放器窗口
 - 默认附加 `--pause=yes`，播放器启动后保持暂停
 - 通过本应用传入 `videoPath` 时，媒体加载后同样保持暂停
 - 默认附加 `--keep-open=yes` 与 `--keep-open-pause=yes`，播放结束后保持暂停状态

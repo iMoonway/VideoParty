@@ -35,6 +35,27 @@
 
 ---
 
+#### `verifyFileHash(fileHash: string, timeoutMs?: number): Promise<object>`
+向房主发起文件 hash 校验。
+
+**参数:**
+| 名称 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| fileHash | string | - | 本地视频 `SHA-256` 值 |
+| timeoutMs | number | 3000 | 等待校验响应超时时间 |
+
+**返回示例:**
+```json
+{ "type": "verify-file-hash-result", "matched": true, "reason": null }
+```
+
+**拒绝场景:**
+- 未连接：`未连接到同步服务端`
+- 参数无效：`文件 hash 无效`
+- 超时：`文件 hash 校验超时`
+
+---
+
 #### `disconnect(): void`
 断开与服务端的连接。
 
