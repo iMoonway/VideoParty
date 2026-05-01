@@ -68,6 +68,61 @@ test('POST /api/rooms creates a room through the matching durable object', async
   });
 });
 
+test('POST /api/rooms uses a caller-provided roomId when present', async () => {
+  let usedRoomId = null;
+  let createPayload = null;
+  const app = createWorkerApp({
+    generateRoomId: () => 'generated-room-id'
+  });
+  const env = {
+    ROOMS: {
+      getByName(roomId) {
+        usedRoomId = roomId;
+        return {
+          async createRoom(payload) {
+            createPayload = payload;
+            return {
+              success: true,
+              roomId,
+              hostToken: 'host-token',
+              stunServer: {
+                host: 'stun.cloudflare.com',
+                port: 3478
+              }
+            };
+          }
+        };
+      }
+    }
+  };
+
+  const response = await app.fetch(new Request('https://example.com/api/rooms', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      roomId: 'custom-room',
+      password: 'secret-pass'
+    })
+  }), env);
+
+  assert.equal(response.status, 201);
+  assert.equal(usedRoomId, 'custom-room');
+  assert.deepEqual(createPayload, {
+    roomId: 'custom-room',
+    password: 'secret-pass',
+    stunServer: undefined
+  });
+  assert.deepEqual(await readJson(response), {
+    success: true,
+    roomId: 'custom-room',
+    hostToken: 'host-token',
+    stunServer: {
+      host: 'stun.cloudflare.com',
+      port: 3478
+    }
+  });
+});
+
 test('create room requires a matching bearer token when api auth is enabled', async () => {
   const app = createWorkerApp();
   const env = {
@@ -168,6 +223,38 @@ test('POST /api/rooms/:roomId/join forwards join requests to the matching durabl
     peerId: 'peer-1',
     peerToken: 'audience-token'
   });
+});
+
+test('join route decodes encoded roomId segments', async () => {
+  let joinedRoomId = null;
+  const app = createWorkerApp();
+  const env = {
+    ROOMS: {
+      getByName(roomId) {
+        joinedRoomId = roomId;
+        return {
+          async joinRoom() {
+            return {
+              success: true,
+              roomId,
+              role: 'audience',
+              peerId: 'peer-1',
+              peerToken: 'audience-token'
+            };
+          }
+        };
+      }
+    }
+  };
+
+  const response = await app.fetch(new Request('https://example.com/api/rooms/my%20room/join', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ password: 'secret-pass' })
+  }), env);
+
+  assert.equal(response.status, 200);
+  assert.equal(joinedRoomId, 'my room');
 });
 
 test('join room forwards denial details from the durable object', async () => {
@@ -294,6 +381,33 @@ test('websocket route forwards requests to the matching durable object', async (
   assert.equal(response.status, 200);
   assert.equal(await response.text(), 'websocket-ok');
   assert.equal(receivedRequest.headers.get('upgrade'), 'websocket');
+});
+
+test('websocket route decodes encoded roomId segments', async () => {
+  let usedRoomId = null;
+  const app = createWorkerApp();
+  const env = {
+    ROOMS: {
+      getByName(roomId) {
+        usedRoomId = roomId;
+        return {
+          async fetch() {
+            return new Response('websocket-ok');
+          }
+        };
+      }
+    }
+  };
+
+  const response = await app.fetch(new Request('https://example.com/ws/rooms/my%20room?token=peer-token', {
+    method: 'GET',
+    headers: {
+      upgrade: 'websocket'
+    }
+  }), env);
+
+  assert.equal(response.status, 200);
+  assert.equal(usedRoomId, 'my room');
 });
 
 test('websocket route requires a token', async () => {

@@ -39,6 +39,7 @@
 
 ```json
 {
+  "roomId": "my-room",
   "password": "secret-pass",
   "stunServer": {
     "host": "stun.cloudflare.com",
@@ -64,6 +65,9 @@
 说明：
 
 - `password` 用于房间加入校验，不会以明文形式持久化
+- `password` 可留空；留空时代表无密码房间
+- `roomId` 可选；传入非空字符串时优先使用该值作为房间号，否则由 Worker 生成 12 位默认房间号
+- `roomId` 在 join / WebSocket URL 中会按 URL 编码传输，Worker 侧会先解码再定位目标房间
 - `hostToken` 仅发给房主，用于后续 WebSocket 建连
 - 未传 `stunServer` 时默认使用 `stun.cloudflare.com:3478`
 
@@ -112,6 +116,7 @@
 - 每个房间固定限制为 `1 host + 8 audience`
 - `peerToken` 用于 audience 后续 WebSocket 建连与断线重连
 - 旧 token 的重连不受 audience 容量上限影响
+- `password` 可留空；留空时代表按无密码房间访问
 
 ### `GET /ws/rooms/:roomId?token=...`
 

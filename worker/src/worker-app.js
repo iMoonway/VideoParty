@@ -44,6 +44,25 @@ function defaultRoomId() {
   return crypto.randomUUID().replace(/-/g, '').slice(0, 12);
 }
 
+function decodePathSegment(value) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+function resolveRequestedRoomId(input, generateRoomId) {
+  if (typeof input === 'string') {
+    const trimmed = input.trim();
+    if (trimmed.length > 0) {
+      return trimmed;
+    }
+  }
+
+  return generateRoomId();
+}
+
 export function createWorkerApp(options = {}) {
   const generateRoomId = options.generateRoomId || defaultRoomId;
 
@@ -69,7 +88,7 @@ export function createWorkerApp(options = {}) {
           return jsonResponse({ success: false, error: 'Invalid JSON body' }, 400);
         }
 
-        const roomId = generateRoomId();
+        const roomId = resolveRequestedRoomId(body.roomId, generateRoomId);
         const stub = env.ROOMS.getByName(roomId);
         const result = await stub.createRoom({
           roomId,
@@ -95,7 +114,7 @@ export function createWorkerApp(options = {}) {
           return jsonResponse({ success: false, error: 'Invalid JSON body' }, 400);
         }
 
-        const roomId = joinMatch[1];
+        const roomId = decodePathSegment(joinMatch[1]);
         const stub = env.ROOMS.getByName(roomId);
         const result = await stub.joinRoom({
           password: body.password
@@ -116,7 +135,7 @@ export function createWorkerApp(options = {}) {
           return jsonResponse({ success: false, error: 'Missing room token' }, 400);
         }
 
-        const roomId = websocketMatch[1];
+        const roomId = decodePathSegment(websocketMatch[1]);
         const stub = env.ROOMS.getByName(roomId);
         return stub.fetch(request);
       }
