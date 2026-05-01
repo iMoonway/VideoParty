@@ -25,8 +25,10 @@
 | 10a | 使用 --keep-open=yes 参数 | args 包含 --keep-open=yes | ✅ PASS |
 | 10b | 使用 --keep-open-pause=yes 参数 | args 包含 --keep-open-pause=yes | ✅ PASS |
 | 10c | 使用 --auto-load-folder=no 参数 | args 包含 --auto-load-folder=no | ✅ PASS |
+| 10g | 使用 --process-instance=multi 参数 | args 包含 --process-instance=multi | ✅ PASS |
 | 10d | 目录同时存在 com/exe 时优先 exe | command 为 mpvnet.exe | ✅ PASS |
 | 10e | 传入 com 路径且同目录有 exe 时优先 exe | command 为 mpvnet.exe | ✅ PASS |
+| 10f | 管道名包含时间戳/pid/随机串 | pipeName 符合唯一命名格式 | ✅ PASS |
 | 10 | 支持可执行文件路径 | command 为传入可执行文件 | ✅ PASS |
 
 ### 测试组: resolveExecutablePath
@@ -50,8 +52,9 @@
 
 | 编号 | 测试名称 | 预期结果 | 状态 |
 |------|----------|----------|------|
-| 15 | 成功启动 MPV 进程并加载视频 | 进程启动, 管道可用 | ⏭ SKIP |
-| 16 | 成功启动 MPV 进程（无视频） | 进程启动, 管道可用 | ⏭ SKIP |
+| 15 | 成功启动 MPV 进程并加载视频 | 进程启动, 管道可用 | ✅ PASS |
+| 16 | 成功启动 MPV 进程（无视频） | 进程启动, 管道可用 | ✅ PASS |
+| 16a | 连续启动两个实例时使用不同 mpv.net 进程 | pid 与 pipeName 均不同，两个管道都可连接 | ✅ PASS |
 | 17 | MPV 路径无效时拒绝 | 抛出 "MPV 路径无效" | ✅ PASS |
 
 ---
@@ -110,10 +113,10 @@
 
 | 编号 | 测试名称 | 预期结果 | 状态 |
 |------|----------|----------|------|
-| 33 | 通过命名管道连接真实 MPV 实例并读取属性 | duration >= 0 | ⏭ SKIP |
-| 34 | 通过 getMediaTitle 获取标题 | title 为非空字符串 | ⏭ SKIP |
-| 35 | 通过 loadFile 加载新视频 | title 为非空字符串 | ⏭ SKIP |
-| 35a | 播放完成后暂停而非自动播放下一个 | pause=true 且 playlist-count<=1 | ⏭ SKIP |
+| 33 | 通过命名管道连接真实 MPV 实例并读取属性 | duration >= 0 | ✅ PASS |
+| 34 | 通过 getMediaTitle 获取标题 | title 为非空字符串 | ✅ PASS |
+| 35 | 通过 loadFile 加载新视频 | title 为非空字符串 | ✅ PASS |
+| 35a | 播放完成后暂停而非自动播放下一个 | pause=true 且 playlist-count<=1 | ✅ PASS |
 
 ---
 
@@ -262,9 +265,33 @@
 
 ---
 
+## 房主状态回传模块测试
+
+**文件:** `test/host-sync-status.test.js`
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| 79 | 活动房间客户端数量变化时发送 host 状态 | role/port/clients 正确回传 | ✅ PASS |
+| 80 | 房间关闭后旧 client-left 事件不访问失效 syncServer | 不抛异常且不发送状态 | ✅ PASS |
+
+---
+
+## 测试环境配置模块测试
+
+**文件:** `test/test-env.test.js`
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| 81 | 环境变量优先于 .env 文件 | 不读取 `.env` 即返回环境变量 | ✅ PASS |
+| 82 | 从项目根目录 .env 读取配置 | 返回根目录 `.env` 中的测试路径 | ✅ PASS |
+| 83 | .env 缺失时返回空配置 | mpvPath/videoPath 均为 null | ✅ PASS |
+| 84 | 仅在路径都存在时运行集成测试 | shouldRunIntegration 正确判断 | ✅ PASS |
+
+---
+
 ## 集成测试运行方式
 
-集成测试通过读取项目根目录的 `.env` 文件获取真实 MPV 路径和视频路径，未配置时自动跳过。
+集成测试默认通过读取项目根目录的 `.env` 文件获取真实 MPV 路径和视频路径，未配置或路径在当前运行环境中不可访问时自动跳过。
 
 `.env` 文件格式（复制 `.env.example` 为 `.env` 后填写）：
 
@@ -274,6 +301,10 @@ TEST_VIDEO_PATH = "你的测试视频路径"
 ```
 
 环境变量优先级高于 `.env` 文件。
+
+当前仓库有一个需要注意的环境约束：
+
+- 当前 `.env` 使用的是 Windows 路径；如果在 WSL 中运行测试，`D:\...` 路径不会通过 `fs.existsSync` 校验，因此集成测试会被整体跳过
 
 ```bash
 # 仅运行单元测试（集成测试自动跳过）
@@ -289,9 +320,11 @@ npm test -- --testPathPattern="integration"
 
 | 指标 | 数量 |
 |------|------|
-| 总测试数 | 97 |
-| 通过 | 94 |
+| 总测试数 | 106 |
+| 通过 | 106 |
 | 失败 | 0 |
-| 跳过 | 3 (集成测试需 .env 配置) |
+| 跳过 | 0 |
 
-**最后运行时间**: 2026-04-16
+**最后运行时间**: 2026-04-30
+
+**最后验证环境**: Windows / Electron 开发环境（真实 MPV 集成测试与局域网联机验证通过）
