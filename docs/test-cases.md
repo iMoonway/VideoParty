@@ -265,8 +265,10 @@
 | 79 | 切换到 WebRTC 模式时显示房间号输入并保留信令服务器地址 | 房间号输入显示，信令服务器地址不被清空 | ✅ PASS |
 | 79aa | 选择视频文件只更新输入框不触发播放 | 不调用 `startPlayback()`/建房/入房 | ✅ PASS |
 | 79ab | 局域网模式地址留空时仅本地播放 | 调用 `startPlayback()`，不调用 `joinRoom()` | ✅ PASS |
+| 79ac | 局域网观众断联时自动暂停本地播放器 | 调用 `applyPlaybackSync({ paused: true })` 并恢复按钮状态 | ✅ PASS |
 | 79a | WebRTC 模式下连接按钮走远端 join 链路 | 调用 `joinWebRTCRoom()`，并透传房间密码与 API token | ✅ PASS |
 | 79b | WebRTC 模式下房主按钮走远端 host 链路 | 调用 `hostWebRTCRoom()`，并透传房间密码与 API token | ✅ PASS |
+| 79c | WebRTC 房间关闭时自动暂停本地播放器 | 调用 `applyPlaybackSync({ paused: true })` 并恢复按钮状态 | ✅ PASS |
 
 ---
 
@@ -303,6 +305,7 @@
 | 91ab | WebRTC 创建/加入请求透传密码与 API token | 请求头带 `Authorization`，请求体带 `password` | ✅ PASS |
 | 91b | 房主与观众通过信令完成握手、hash 校验并收发 sync | audience join 成功且收到 host 的 `sync` 消息 | ✅ PASS |
 | 91c | hash 不一致时拒绝观众加入 | 抛出“影片文件不一致，无法加入房间” | ✅ PASS |
+| 91d | 房主关闭房间时向 Worker 发送 `close-room` 并通知观众断开 | host 发出 `close-room`，audience 收到 `room-closed` | ✅ PASS |
 
 ---
 
@@ -397,6 +400,7 @@ npm test -- --testPathPattern="integration"
 | W19 | audience 的 answer 转发回 host | host 收到 sourcePeerId=peerId 的 answer | ✅ PASS |
 | W20 | 非法消息类型被拒绝 | 发送 `error` 消息 | ✅ PASS |
 | W21 | audience 断线时 host 收到 peer-offline | host 收到 offline 通知 | ✅ PASS |
+| W21a | host 可显式请求关闭房间 | `close-room` 触发关闭回调 | ✅ PASS |
 
 **文件:** `worker/test/worker-app.test.js`
 
@@ -435,12 +439,12 @@ npm test
 
 | 指标 | 数量 |
 |------|------|
-| 主项目测试数 | 128 |
-| 主项目通过 | 128 |
-| Worker 测试数 | 35 |
-| Worker 通过 | 35 |
-| 总测试数 | 163 |
-| 总通过 | 163 |
+| 主项目测试数 | 131 |
+| 主项目通过 | 131 |
+| Worker 测试数 | 36 |
+| Worker 通过 | 36 |
+| 总测试数 | 167 |
+| 总通过 | 167 |
 | 失败 | 0 |
 | 跳过 | 0 |
 

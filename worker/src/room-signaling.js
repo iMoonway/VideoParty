@@ -10,9 +10,10 @@ function buildErrorMessage(error) {
 }
 
 export class RoomSignalingHub {
-  constructor() {
+  constructor(options = {}) {
     this.host = null;
     this.audience = new Map();
+    this.onHostClose = typeof options.onHostClose === 'function' ? options.onHostClose : () => {};
   }
 
   connect(peer, options = {}) {
@@ -91,8 +92,13 @@ export class RoomSignalingHub {
   }
 
   handleHostMessage(sender, message) {
-    if (!['offer', 'ice-candidate'].includes(message.type)) {
+    if (!['offer', 'ice-candidate', 'close-room'].includes(message.type)) {
       sender.send(buildErrorMessage('Unsupported signaling message type'));
+      return;
+    }
+
+    if (message.type === 'close-room') {
+      this.onHostClose();
       return;
     }
 

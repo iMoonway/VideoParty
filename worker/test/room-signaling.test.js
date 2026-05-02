@@ -146,3 +146,21 @@ test('peer disconnect notifies host when an audience peer goes offline', () => {
     { type: 'peer-offline', peerId: 'peer-1' }
   ]);
 });
+
+test('host can request the room to close explicitly', () => {
+  let closed = false;
+  const hub = new RoomSignalingHub({
+    onHostClose() {
+      closed = true;
+    }
+  });
+  const host = createPeer('host', 'host');
+
+  hub.connect(host);
+  host.sent.length = 0;
+
+  hub.handleMessage('host', JSON.stringify({ type: 'close-room' }));
+
+  assert.equal(closed, true);
+  assert.deepEqual(host.sent, []);
+});

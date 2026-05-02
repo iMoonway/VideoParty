@@ -28,6 +28,19 @@ let currentMode = 'lan';
 let isHosting = false;
 let isJoined = false;
 
+function pausePlaybackSilently() {
+  if (!isJoined || !hasElectronAPIMethod('applyPlaybackSync')) {
+    return;
+  }
+
+  try {
+    const pending = window.electronAPI.applyPlaybackSync({ paused: true });
+    if (pending && typeof pending.catch === 'function') {
+      pending.catch(() => {});
+    }
+  } catch {}
+}
+
 function hasElectronAPIMethod(name) {
   return Boolean(window.electronAPI && typeof window.electronAPI[name] === 'function');
 }
@@ -66,6 +79,7 @@ if (hasElectronAPIMethod('onWebRTCEvent')) {
     }
 
     if (event.type === 'room-closed') {
+      pausePlaybackSilently();
       stopWebRTCSyncBroadcast();
       stopPlaybackStatusPolling();
       clearPlaybackStatus();
@@ -252,6 +266,7 @@ function handleSyncStatusEvent(status, showNoneMessage) {
   }
 
   if (status && status.role === 'none' && (isHosting || isJoined)) {
+    pausePlaybackSilently();
     stopWebRTCSyncBroadcast();
     stopPlaybackStatusPolling();
     clearPlaybackStatus();

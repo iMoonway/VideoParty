@@ -163,9 +163,14 @@
 - host 可发送：
   - `offer`
   - `ice-candidate`
+  - `close-room`
 - audience 可发送：
   - `answer`
   - `ice-candidate`
+
+说明：
+
+- `close-room` 由 host 主动发起，用于在桌面端房主异常关闭 MPV 或手动结束房间时，立即广播 `room-closing` 并销毁房间，避免旧房间停留在 `grace` 状态导致观众重新加入时卡在后续校验等待
 
 ## 房间状态机
 

@@ -57,6 +57,7 @@
   - 只广播给已通过 hash 校验且当前 `DataChannel` 为 `open` 的观众
 - `close()`
   - 关闭当前房间连接并清理 `WebSocket` / `RTCPeerConnection`
+  - 当当前角色为 host 且信令连接仍在线时，会先发送 `close-room`，显式通知 Worker 关闭房间，避免旧房间残留在 `grace` 状态
 
 ## DataChannel 协议
 
@@ -116,7 +117,7 @@
 - `sync-message`
   - 观众收到来自 host 的 `sync` 数据
 - `room-closed`
-  - WebSocket 断开或 Worker 主动关闭房间
+  - WebSocket 断开、host 显式关闭房间或 Worker 主动关闭房间
 - `error`
   - 信令或协商过程中的错误
 
@@ -132,6 +133,7 @@
   2. 调用 `joinWebRTCRoom()`，并按需携带房间密码 / API token，等待 hash 校验通过
   3. 启动 MPV
   4. 收到 `sync-message` 后通过 `applyPlaybackSync()` 应用进度与暂停状态
+  5. 若收到 `room-closed`，渲染层会对本地 MPV 执行一次暂停，再恢复按钮状态，避免 host 断联后继续播放
 
 ## 当前约束
 

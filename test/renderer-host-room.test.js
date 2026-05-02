@@ -88,6 +88,7 @@ describe('renderer host room button behavior', () => {
   let dom;
   let electronAPI;
   let syncStatusListener;
+  let webrtcEventListener;
 
   beforeEach(() => {
     jest.resetModules();
@@ -113,11 +114,13 @@ describe('renderer host room button behavior', () => {
       joinWebRTCRoom: jest.fn(),
       sendWebRTCSync: jest.fn(),
       closeWebRTCRoom: jest.fn(),
-      applyPlaybackSync: jest.fn(),
+      applyPlaybackSync: jest.fn().mockResolvedValue({ success: true }),
       stopSync: jest.fn(),
       closeRoom: jest.fn(),
       onMainLog: jest.fn(),
-      onWebRTCEvent: jest.fn(),
+      onWebRTCEvent: jest.fn((callback) => {
+        webrtcEventListener = callback;
+      }),
       onSyncStatus: jest.fn((callback) => {
         syncStatusListener = callback;
       })
@@ -240,6 +243,26 @@ describe('renderer host room button behavior', () => {
     expect(dom.status.textContent).toContain('播放成功');
   });
 
+  test('局域网观众断联时应自动暂停本地播放器', async () => {
+    dom.mpvPath.value = 'C:/mpv';
+    dom.videoPath.value = 'C:/video.mp4';
+    dom.syncAddress.value = '192.168.1.100';
+
+    electronAPI.joinRoom.mockResolvedValue({
+      success: true,
+      title: 'Movie A',
+      message: '播放成功: Movie A | 已连接到 192.168.1.100:9876',
+      syncRole: 'client'
+    });
+
+    await dom.startPlay.click();
+
+    syncStatusListener({ role: 'none', message: '与房主的连接已断开' });
+
+    expect(electronAPI.applyPlaybackSync).toHaveBeenCalledWith({ paused: true });
+    expect(dom.startPlay.textContent).toBe('连接并播放');
+  });
+
   test('WebRTC 模式下连接按钮应调用 joinWebRTCRoom 而不是局域网 joinRoom', async () => {
     dom.mpvPath.value = 'C:/mpv';
     dom.videoPath.value = 'C:/video.mp4';
@@ -277,6 +300,25 @@ describe('renderer host room button behavior', () => {
 
     expect(electronAPI.hostWebRTCRoom).toHaveBeenCalledWith('127.0.0.1:8787', 'same-hash', 'custom-room', 'room-pass-2', 'api-token-2');
     expect(electronAPI.hostRoom).not.toHaveBeenCalled();
+  });
+
+  test('WebRTC 观众房间关闭时应自动暂停本地播放器', async () => {
+    dom.mpvPath.value = 'C:/mpv';
+    dom.videoPath.value = 'C:/video.mp4';
+    dom.syncAddress.value = '127.0.0.1:8787';
+    dom.roomId.value = 'room-123';
+
+    electronAPI.calculateFileHash.mockResolvedValue({ success: true, fileHash: 'same-hash' });
+    electronAPI.joinWebRTCRoom.mockResolvedValue({ success: true, roomId: 'room-123' });
+    electronAPI.startPlayback.mockResolvedValue({ success: true, title: 'Movie A', message: '播放成功: Movie A' });
+
+    await dom.modeWebRTC.click();
+    await dom.startPlay.click();
+
+    webrtcEventListener({ type: 'room-closed', message: 'WebRTC 房间已关闭' });
+
+    expect(electronAPI.applyPlaybackSync).toHaveBeenCalledWith({ paused: true });
+    expect(dom.startPlay.textContent).toBe('连接并播放');
   });
 
   test('缺少新版 WebRTC preload API 时页面仍应能加载并响应模式切换', async () => {

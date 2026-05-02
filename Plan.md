@@ -3,7 +3,7 @@
 ## Current Status
 **日期**: 2026-05-01  
 **阶段**: 第三阶段 - WebRTC 远端同步接入（开发中）  
-**测试**: 主项目 128 条测试（128 通过） + Worker 子项目 35 条测试（35 通过），总计 163 条测试全部通过；最新一次验证环境为 Windows / 本地 Electron + 本地信令 Worker，真实 MPV 集成、局域网联机与主项目 WebRTC 单元链路验证已通过
+**测试**: 主项目 131 条测试（131 通过） + Worker 子项目 36 条测试（36 通过），总计 167 条测试全部通过；最新一次验证环境为 Windows / 本地 Electron + 本地信令 Worker，真实 MPV 集成、局域网联机与主项目 WebRTC 单元链路验证已通过
 
 ## 已完成功能
 
@@ -55,6 +55,7 @@
 - [x] host / audience `offer` / `answer` / `ice-candidate` 协商与 `videoparty-sync` DataChannel 打通
 - [x] WebRTC 模式文件 hash 校验与同步消息收发
 - [x] 房主自定义房间号创建与 URL 编码 roomId 兼容
+- [x] WebRTC 房主显式关房信令（`close-room`）与观众断联自动暂停
 
 ## 待完成功能
 
@@ -68,13 +69,18 @@
 - [x] Electron 桌面端接入 Worker 房间创建 / 加入接口
 - [x] WebRTC 最小客户端与 Worker 信令联调接入
 - [x] `offer` / `answer` / `ice-candidate` 与桌面端播放同步链路打通
-- [ ] 房间关闭与显式销毁接口
+- [x] 房间关闭与显式销毁接口（通过 `close-room` WebSocket 信令）
 - [ ] 更细粒度的 WebSocket 消息防滥用限制
 
 ## 当前已知问题
 
 - 现有集成测试主要面向 Windows 环境；在 WSL 中使用 `.env` 内的 `D:\...` 路径时，`fs.existsSync` 无法识别这些路径，相关集成测试会自动跳过
 - 根项目与 Worker 子项目使用两套测试运行器：根项目 `npm test` 使用 Jest，`worker/npm test` 使用 `node --test`
+
+## 最新修复
+
+- 修复房主意外退出 MPV 后 WebRTC 旧房间仍停留在 `grace`，导致后续重连卡在“等待房主完成校验超时”的问题；现在 host 关闭房间时会主动发送 `close-room` 销毁旧房间
+- 当局域网 / WebRTC 观众侧检测到断联或房间关闭时，渲染层会先触发一次本地暂停，避免在失去同步源后继续播放
 
 ## 技术策略
 - TDD 开发，测试位于 `/test`

@@ -633,6 +633,13 @@ function createWebRTCSyncRoom(options = {}) {
 
     close() {
       manualClose = true;
+
+      if (role === 'host' && socket && socket.readyState === 1) {
+        try {
+          sendSignal({ type: 'close-room' });
+        } catch {}
+      }
+
       resetState();
       manualClose = false;
     }

@@ -23,13 +23,44 @@ export class RoomDurableObject extends DurableObject {
     super(ctx, env);
     this.ctx = ctx;
     this.env = env;
-    this.signalingHub = new RoomSignalingHub();
+    this.signalingHub = this.createSignalingHub();
     this.liveSockets = new Map();
+  }
+
+  createSignalingHub() {
+    return new RoomSignalingHub({
+      onHostClose: () => {
+        void this.forceCloseRoom();
+      }
+    });
   }
 
   async persistRoom(room) {
     await this.ctx.storage.put('room', room);
     await this.ctx.storage.setAlarm(room.expiresAt);
+  }
+
+  async forceCloseRoom() {
+    const room = await this.ctx.storage.get('room');
+    if (!room) {
+      return;
+    }
+
+    closeRoom(room, Date.now());
+
+    for (const socket of this.liveSockets.values()) {
+      try {
+        socket.send(JSON.stringify({ type: 'room-closing' }));
+      } catch {}
+
+      try {
+        socket.close(1000, 'Room closed by host');
+      } catch {}
+    }
+
+    this.liveSockets.clear();
+    this.signalingHub = this.createSignalingHub();
+    await this.ctx.storage.deleteAll();
   }
 
   async createRoom(payload) {
@@ -233,7 +264,7 @@ export class RoomDurableObject extends DurableObject {
     }
 
     this.liveSockets.clear();
-    this.signalingHub = new RoomSignalingHub();
+    this.signalingHub = this.createSignalingHub();
     await this.ctx.storage.deleteAll();
   }
 }
