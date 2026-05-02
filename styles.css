@@ -6,23 +6,73 @@
 
 body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  background-color: #f5f5f5;
-  padding: 20px;
+  background: linear-gradient(180deg, #111827 0, #172033 72px, #eef2f7 72px, #eef2f7 100%);
+  color: #0f172a;
+}
+
+.app-shell {
+  min-height: 100vh;
+}
+
+.app-titlebar {
+  min-height: max(40px, env(titlebar-area-height, 40px));
+  padding: 10px 160px 14px 20px;
+  display: flex;
+  align-items: center;
+  -webkit-app-region: drag;
+}
+
+.app-titlebar__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.app-titlebar__mark {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f97316, #ef4444);
+  box-shadow: 0 0 0 4px rgba(248, 113, 113, 0.14);
+}
+
+.app-titlebar__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.app-titlebar__title {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #f8fafc;
+}
+
+.app-titlebar__subtitle {
+  font-size: 11px;
+  color: rgba(226, 232, 240, 0.82);
+}
+
+.app-content {
+  padding: 0 20px 20px;
 }
 
 .container {
   max-width: 600px;
   margin: 0 auto;
-  background: white;
+  background: rgba(255, 255, 255, 0.96);
   padding: 30px;
-  border-radius: 8px;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  border-radius: 18px;
+  border: 1px solid rgba(203, 213, 225, 0.9);
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.16);
+  backdrop-filter: blur(10px);
 }
 
 h1 {
   margin-bottom: 30px;
-  color: #333;
-  font-size: 24px;
+  color: #0f172a;
+  font-size: 28px;
 }
 
 .form-group {
@@ -32,7 +82,7 @@ h1 {
 label {
   display: block;
   margin-bottom: 8px;
-  color: #555;
+  color: #334155;
   font-weight: 500;
 }
 
@@ -42,10 +92,13 @@ label {
 
 input[type="text"] {
   width: 100%;
-  padding: 10px;
-  border: 1px solid #ddd;
-  border-radius: 4px;
+  padding: 11px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background-color: rgba(248, 250, 252, 0.9);
   font-size: 14px;
+  color: #0f172a;
+  transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
 }
 
 .dual-input-row {
@@ -85,55 +138,59 @@ input[type="text"] {
 .btn-secondary {
   flex-shrink: 0;
   padding: 10px 16px;
-  background-color: #f3f4f6;
-  color: #374151;
-  border: 1px solid #d1d5db;
-  border-radius: 4px;
+  background-color: #f8fafc;
+  color: #1f2937;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
   font-size: 14px;
   cursor: pointer;
-  transition: background-color 0.2s, border-color 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, transform 0.2s;
 }
 
 .btn-secondary:hover {
-  background-color: #e5e7eb;
-  border-color: #9ca3af;
+  background-color: #eef2ff;
+  border-color: #93c5fd;
 }
 
 .btn-secondary:active {
-  background-color: #d1d5db;
+  transform: translateY(1px);
 }
 
 input[type="text"]:focus {
   outline: none;
-  border-color: #3498db;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.14);
+  background-color: #ffffff;
 }
 
 .btn-primary {
   width: 100%;
   padding: 12px;
-  background-color: #3498db;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
   color: white;
   border: none;
-  border-radius: 4px;
+  border-radius: 12px;
   font-size: 16px;
+  font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.2s;
+  transition: transform 0.2s, box-shadow 0.2s, filter 0.2s;
+  box-shadow: 0 12px 24px rgba(37, 99, 235, 0.24);
 }
 
 .btn-primary:hover {
-  background-color: #2980b9;
+  filter: brightness(1.04);
 }
 
 .btn-primary:active {
-  background-color: #2471a3;
+  transform: translateY(1px);
 }
 
 .playback-notification {
   margin-top: 16px;
-  padding: 12px;
-  border: 1px solid #cbd5e1;
-  border-radius: 4px;
-  background-color: #f8fafc;
+  padding: 14px 16px;
+  border: 1px solid #dbeafe;
+  border-radius: 14px;
+  background-color: #f8fbff;
   display: none;
 }
 
@@ -161,7 +218,7 @@ input[type="text"]:focus {
 .status {
   margin-top: 20px;
   padding: 10px;
-  border-radius: 4px;
+  border-radius: 12px;
   font-size: 14px;
   display: none;
 }
@@ -185,6 +242,24 @@ input[type="text"]:focus {
 }
 
 @media (max-width: 520px) {
+  .app-titlebar {
+    padding-right: 96px;
+    padding-bottom: 12px;
+  }
+
+  .app-titlebar__subtitle {
+    display: none;
+  }
+
+  .app-content {
+    padding: 0 14px 14px;
+  }
+
+  .container {
+    padding: 22px 18px;
+    border-radius: 16px;
+  }
+
   .path-picker {
     flex-direction: column;
   }

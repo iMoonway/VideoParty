@@ -14,6 +14,10 @@
   - 负责将播放器属性整理为可直接展示的状态
 - `docs/file-dialog-api.md`
   - 负责文件和 MPV 路径选择框配置
+- `docs/app-icon-api.md`
+  - 负责 Windows 运行时窗口图标与图标路径测试约束
+- `docs/window-chrome-api.md`
+  - 负责窗口菜单栏隐藏与 Windows 标题栏覆盖层配置
 
 ### 局域网同步 API
 

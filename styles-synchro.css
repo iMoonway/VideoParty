@@ -1,33 +1,35 @@
 .connection-mode-switch {
   display: flex;
   margin-bottom: 20px;
-  border: 1px solid #d1d5db;
-  border-radius: 4px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
   overflow: hidden;
+  background-color: #f8fafc;
 }
 
 .mode-btn {
   flex: 1;
   padding: 10px;
-  background-color: #f3f4f6;
-  color: #374151;
+  background-color: transparent;
+  color: #475569;
   border: none;
   font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
   transition: background-color 0.2s, color 0.2s;
 }
 
 .mode-btn:first-child {
-  border-right: 1px solid #d1d5db;
+  border-right: 1px solid #cbd5e1;
 }
 
 .mode-btn.active {
-  background-color: #3498db;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
   color: white;
 }
 
 .mode-btn:hover:not(.active) {
-  background-color: #e5e7eb;
+  background-color: #eff6ff;
 }
 
 .btn-group {
@@ -43,21 +45,23 @@
 
 .btn-accent {
   padding: 12px;
-  background-color: #27ae60;
+  background: linear-gradient(135deg, #059669, #047857);
   color: white;
   border: none;
-  border-radius: 4px;
+  border-radius: 12px;
   font-size: 16px;
+  font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.2s;
+  transition: transform 0.2s, box-shadow 0.2s, filter 0.2s;
+  box-shadow: 0 12px 24px rgba(5, 150, 105, 0.22);
 }
 
 .btn-accent:hover {
-  background-color: #219a52;
+  filter: brightness(1.04);
 }
 
 .btn-accent:active {
-  background-color: #1e8449;
+  transform: translateY(1px);
 }
 
 .btn-accent:disabled {
@@ -68,10 +72,10 @@
 .sync-status {
   margin-top: 12px;
   padding: 8px 12px;
-  border-radius: 4px;
+  border-radius: 12px;
   font-size: 13px;
-  background-color: #eef2f7;
-  color: #4a5568;
+  background-color: #f8fafc;
+  color: #475569;
   display: none;
 }
 

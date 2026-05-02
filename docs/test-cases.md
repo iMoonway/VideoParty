@@ -147,6 +147,45 @@
 
 ---
 
+## 应用图标模块测试
+
+**文件:** `test/app-icon.test.js`
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| 41a | 返回仓库根目录下的 ico 路径 | 路径指向 `VideoParty.ico` 且文件存在 | ✅ PASS |
+| 41b | Windows 下返回窗口图标配置 | 返回 `{ icon: <absolute-path> }` | ✅ PASS |
+| 41c | 非 Windows 平台跳过窗口图标配置 | 返回空对象 | ✅ PASS |
+
+---
+
+## Electron Builder 图标配置测试
+
+**文件:** `test/electron-builder-config.test.js`
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| 41d | Windows 应用产物声明统一 ico 图标 | `build.win.icon=VideoParty.ico` | ✅ PASS |
+| 41e | 不禁用 Windows 可执行文件资源编辑 | `build.win.signAndEditExecutable` 未被设为 `false` | ✅ PASS |
+| 41f | 应用资源包含 ico 文件 | `build.files` 包含 `VideoParty.ico` | ✅ PASS |
+| 41g | NSIS 安装器声明统一 ico 图标 | `installerIcon` / `uninstallerIcon` / `installerHeaderIcon` 均为 `VideoParty.ico` | ✅ PASS |
+
+---
+
+## 窗口外观模块测试
+
+**文件:** `test/window-chrome.test.js`
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| 41h | 默认隐藏窗口菜单栏 | `autoHideMenuBar=true` 且设置背景色 | ✅ PASS |
+| 41i | Windows 下启用标题栏覆盖层 | 返回 `titleBarStyle=hidden` 与 overlay 配置 | ✅ PASS |
+| 41j | 非 Windows 平台跳过标题栏覆盖层 | 不返回 `titleBarStyle` / `titleBarOverlay` | ✅ PASS |
+| 41k | 窗口实例创建后移除默认菜单 | 调用 `removeMenu()` 与 `setMenuBarVisibility(false)` | ✅ PASS |
+| 41l | 空窗口对象不会抛错 | `applyWindowChrome(null)` 不抛异常 | ✅ PASS |
+
+---
+
 ## 播放状态模块测试
 
 **文件:** `test/playback-status.test.js`
@@ -439,15 +478,15 @@ npm test
 
 | 指标 | 数量 |
 |------|------|
-| 主项目测试数 | 131 |
-| 主项目通过 | 131 |
+| 主项目测试数 | 143 |
+| 主项目通过 | 143 |
 | Worker 测试数 | 36 |
 | Worker 通过 | 36 |
-| 总测试数 | 167 |
-| 总通过 | 167 |
+| 总测试数 | 179 |
+| 总通过 | 179 |
 | 失败 | 0 |
 | 跳过 | 0 |
 
-**最后运行时间**: 2026-05-01
+**最后运行时间**: 2026-05-02
 
-**最后验证环境**: Windows / Electron 开发环境 + Cloudflare Worker 本地 `wrangler dev` 环境（真实 MPV 集成测试、局域网联机验证、Worker 黑盒信令验证通过）
+**最后验证环境**: Windows / Electron 开发环境 + Cloudflare Worker 本地 `wrangler dev` 环境（本次桌面端 icon/window chrome 相关测试通过）

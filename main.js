@@ -13,6 +13,10 @@ const SyncClient = require('./src/sync-client');
 const { calculateFileHash } = require('./src/file-hash');
 const { createHostStatusReporter } = require('./src/host-sync-status');
 const { buildBrowserWindowIconOptions } = require('./src/app-icon');
+const {
+  buildBrowserWindowChromeOptions,
+  applyWindowChrome
+} = require('./src/window-chrome');
 
 let mpvProcess = null;
 let mpvClient = null;
@@ -44,6 +48,7 @@ function createWindow() {
     width: 800,
     height: 650,
     ...buildBrowserWindowIconOptions(),
+    ...buildBrowserWindowChromeOptions(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       // Preload needs access to local modules for the WebRTC client wrapper.
@@ -52,6 +57,8 @@ function createWindow() {
       nodeIntegration: false
     }
   });
+
+  applyWindowChrome(mainWindow);
 
   mainWindow.loadFile('index.html');
 

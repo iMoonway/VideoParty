@@ -8,69 +8,83 @@
   <link rel="stylesheet" href="styles-synchro.css">
 </head>
 <body>
-  <div class="container">
-    <h1>VideoParty</h1>
-
-    <div class="connection-mode-switch">
-      <button id="modeLAN" class="mode-btn active" data-mode="lan">局域网连接</button>
-      <button id="modeWebRTC" class="mode-btn" data-mode="webrtc">WebRTC 连接</button>
-    </div>
-
-    <div class="form-group">
-      <label for="videoPath">影视文件路径（可选）</label>
-      <div class="path-picker">
-        <input type="text" id="videoPath" placeholder="留空则以 MPV 当前播放的影片为准">
-        <button type="button" id="chooseVideoPath" class="btn-secondary">浏览...</button>
-      </div>
-    </div>
-
-    <div class="form-group">
-      <div class="dual-input-row">
-        <div class="inline-field primary-field">
-          <label id="syncAddressLabel" for="syncAddress">连接 IP 地址（局域网模式下可选，观众填房主 IP）</label>
-          <input type="text" id="syncAddress" placeholder="例: 192.168.1.100 （留空则不同步）">
-        </div>
-        <div id="authTokenGroup" class="inline-field" hidden>
-          <label for="authToken">鉴权 Token</label>
-          <input type="text" id="authToken" placeholder="留空则不带 Bearer Token">
+  <div class="app-shell">
+    <header class="app-titlebar">
+      <div class="app-titlebar__brand">
+        <span class="app-titlebar__mark" aria-hidden="true"></span>
+        <div class="app-titlebar__text">
+          <span class="app-titlebar__title">VideoParty</span>
+          <span class="app-titlebar__subtitle">MPV 同步观影控制台</span>
         </div>
       </div>
-    </div>
+    </header>
 
-    <div id="roomIdGroup" class="form-group" hidden>
-      <div class="dual-input-row">
-        <div class="inline-field primary-field">
-          <label for="roomId">房间号</label>
-          <input type="text" id="roomId" placeholder="例: be1a336bfda6 或 my-room">
+    <main class="app-content">
+      <div class="container">
+        <h1>VideoParty</h1>
+
+        <div class="connection-mode-switch">
+          <button id="modeLAN" class="mode-btn active" data-mode="lan">局域网连接</button>
+          <button id="modeWebRTC" class="mode-btn" data-mode="webrtc">WebRTC 连接</button>
         </div>
-        <div class="inline-field">
-          <label for="roomPassword">房间密码</label>
-          <input type="text" id="roomPassword" placeholder="留空则按无密码访问">
+
+        <div class="form-group">
+          <label for="videoPath">影视文件路径（可选）</label>
+          <div class="path-picker">
+            <input type="text" id="videoPath" placeholder="留空则以 MPV 当前播放的影片为准">
+            <button type="button" id="chooseVideoPath" class="btn-secondary">浏览...</button>
+          </div>
         </div>
+
+        <div class="form-group">
+          <div class="dual-input-row">
+            <div class="inline-field primary-field">
+              <label id="syncAddressLabel" for="syncAddress">连接 IP 地址（局域网模式下可选，观众填房主 IP）</label>
+              <input type="text" id="syncAddress" placeholder="例: 192.168.1.100 （留空则不同步）">
+            </div>
+            <div id="authTokenGroup" class="inline-field" hidden>
+              <label for="authToken">鉴权 Token</label>
+              <input type="text" id="authToken" placeholder="留空则不带 Bearer Token">
+            </div>
+          </div>
+        </div>
+
+        <div id="roomIdGroup" class="form-group" hidden>
+          <div class="dual-input-row">
+            <div class="inline-field primary-field">
+              <label for="roomId">房间号</label>
+              <input type="text" id="roomId" placeholder="例: be1a336bfda6 或 my-room">
+            </div>
+            <div class="inline-field">
+              <label for="roomPassword">房间密码</label>
+              <input type="text" id="roomPassword" placeholder="留空则按无密码访问">
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="mpvPath">MPV 路径（目录或可执行文件） <span class="required">*</span></label>
+          <div class="path-picker">
+            <input type="text" id="mpvPath" placeholder="可输入 MPV 目录或 mpvnet.com/mpvnet.exe" required>
+            <button type="button" id="chooseMPVPath" class="btn-secondary">浏览...</button>
+          </div>
+        </div>
+
+        <div class="btn-group">
+          <button id="startPlay" class="btn-primary">连接并播放</button>
+          <button id="hostPlay" class="btn-accent">开启房间并播放</button>
+        </div>
+
+        <div id="playbackNotification" class="playback-notification">
+          <div id="playbackTitle" class="playback-title">影片: 未连接 MPV</div>
+          <div id="playbackProgress" class="playback-progress">进度: --:-- / --:--</div>
+        </div>
+
+        <div id="syncStatus" class="sync-status"></div>
+
+        <div id="status" class="status"></div>
       </div>
-    </div>
-
-    <div class="form-group">
-      <label for="mpvPath">MPV 路径（目录或可执行文件） <span class="required">*</span></label>
-      <div class="path-picker">
-        <input type="text" id="mpvPath" placeholder="可输入 MPV 目录或 mpvnet.com/mpvnet.exe" required>
-        <button type="button" id="chooseMPVPath" class="btn-secondary">浏览...</button>
-      </div>
-    </div>
-
-    <div class="btn-group">
-      <button id="startPlay" class="btn-primary">连接并播放</button>
-      <button id="hostPlay" class="btn-accent">开启房间并播放</button>
-    </div>
-
-    <div id="playbackNotification" class="playback-notification">
-      <div id="playbackTitle" class="playback-title">影片: 未连接 MPV</div>
-      <div id="playbackProgress" class="playback-progress">进度: --:-- / --:--</div>
-    </div>
-
-    <div id="syncStatus" class="sync-status"></div>
-
-    <div id="status" class="status"></div>
+    </main>
   </div>
 
   <script src="renderer.js"></script>

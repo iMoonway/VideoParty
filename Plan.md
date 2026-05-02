@@ -1,9 +1,9 @@
 # VideoParty Plan
 
 ## Current Status
-**日期**: 2026-05-01  
+**日期**: 2026-05-02  
 **阶段**: 第三阶段 - WebRTC 远端同步接入（开发中）  
-**测试**: 主项目 131 条测试（131 通过） + Worker 子项目 36 条测试（36 通过），总计 167 条测试全部通过；最新一次验证环境为 Windows / 本地 Electron + 本地信令 Worker，真实 MPV 集成、局域网联机与主项目 WebRTC 单元链路验证已通过
+**测试**: 主项目 143 条测试（143 通过） + Worker 子项目 36 条测试（36 通过），总计 179 条测试全部通过；最新一次验证环境为 Windows / 本地 Electron + 本地信令 Worker，真实 MPV 集成、局域网联机与主项目 WebRTC 单元链路验证已通过
 
 ## 已完成功能
 
@@ -23,6 +23,7 @@
 - [x] Cloudflare Worker 部署与 Dashboard 配置文档
 - [x] Windows 打包脚本（`NSIS` / `Portable`）
 - [x] 本地 `electron-builder --dir` 打包校验
+- [x] Windows 应用/安装器统一 `VideoParty.ico` 图标接入
 
 ### 局域网同步
 - [x] UDP 广播设备发现模块（已实现，待接入 UI 自动发现流程）
@@ -81,6 +82,7 @@
 
 - 修复房主意外退出 MPV 后 WebRTC 旧房间仍停留在 `grace`，导致后续重连卡在“等待房主完成校验超时”的问题；现在 host 关闭房间时会主动发送 `close-room` 销毁旧房间
 - 当局域网 / WebRTC 观众侧检测到断联或房间关闭时，渲染层会先触发一次本地暂停，避免在失去同步源后继续播放
+- Windows 桌面端现在默认移除 Electron 菜单栏，并使用与应用视觉一致的深色标题栏覆盖层，避免默认工具栏与应用样式割裂
 
 ## 技术策略
 - TDD 开发，测试位于 `/test`
