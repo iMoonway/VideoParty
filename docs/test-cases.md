@@ -223,6 +223,21 @@
 
 ---
 
+## 播放同步策略模块测试
+
+**文件:** `test/playback-sync.test.js`
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| 52a | 播放中按时间戳补偿传播延迟 | `seekTimePos = timePos + delay` | ✅ PASS |
+| 52b | 暂停状态不叠加延迟补偿 | `seekTimePos = timePos` | ✅ PASS |
+| 52c | 漂移小于默认阈值时忽略 seek | `seekTimePos` 缺失 | ✅ PASS |
+| 52d | 漂移达到阈值时执行 seek | 返回补偿后的 `seekTimePos` | ✅ PASS |
+| 52e | 本地进度未知时直接执行 seek | 返回补偿后的 `seekTimePos` | ✅ PASS |
+| 52f | 负延迟补偿钳制为零 | 不回退到早于 `timePos` 的进度 | ✅ PASS |
+
+---
+
 ## 同步服务端模块测试
 
 **文件:** `test/sync-server.test.js`
@@ -478,15 +493,15 @@ npm test
 
 | 指标 | 数量 |
 |------|------|
-| 主项目测试数 | 143 |
-| 主项目通过 | 143 |
+| 主项目测试数 | 149 |
+| 主项目通过 | 149 |
 | Worker 测试数 | 36 |
 | Worker 通过 | 36 |
-| 总测试数 | 179 |
-| 总通过 | 179 |
+| 总测试数 | 185 |
+| 总通过 | 185 |
 | 失败 | 0 |
 | 跳过 | 0 |
 
 **最后运行时间**: 2026-05-02
 
-**最后验证环境**: Windows / Electron 开发环境 + Cloudflare Worker 本地 `wrangler dev` 环境（本次桌面端 icon/window chrome 相关测试通过）
+**最后验证环境**: Windows / Electron 开发环境 + Cloudflare Worker 本地 `wrangler dev` 环境（本次桌面端全量 Jest 149 项通过，真实 MPV 集成测试通过）

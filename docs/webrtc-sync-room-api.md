@@ -99,6 +99,12 @@
 }
 ```
 
+说明：
+
+- `ts` 为房主发送该条同步消息时的毫秒时间戳
+- 观众端收到消息后，会在主进程中使用 `ts` 对 `timePos` 做一次简单的传播延迟补偿
+- 若补偿后的目标进度与本地进度差距小于默认阈值 `0.5s`，则跳过本次 `seek`，只同步暂停状态
+
 ## `preload.js` 暴露接口
 
 `preload.js` 在隔离上下文中持有 `WebRTC` 房间实例，并向渲染层暴露：
@@ -132,7 +138,7 @@
   1. 计算本地视频 hash
   2. 调用 `joinWebRTCRoom()`，并按需携带房间密码 / API token，等待 hash 校验通过
   3. 启动 MPV
-  4. 收到 `sync-message` 后通过 `applyPlaybackSync()` 应用进度与暂停状态
+  4. 收到 `sync-message` 后通过 `applyPlaybackSync()` 应用进度与暂停状态；主进程会基于 `ts` 计算目标进度，并在漂移小于 `0.5s` 时跳过 `seek`
   5. 若收到 `room-closed`，渲染层会对本地 MPV 执行一次暂停，再恢复按钮状态，避免 host 断联后继续播放
 
 ## 当前约束

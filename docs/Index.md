@@ -12,6 +12,8 @@
   - 负责通过 MPV JSON IPC 下发命令并读取属性
 - `docs/playback-status-api.md`
   - 负责将播放器属性整理为可直接展示的状态
+- `docs/playback-sync-api.md`
+  - 负责观众端收到同步消息后的时间戳补偿与漂移阈值判定
 - `docs/file-dialog-api.md`
   - 负责文件和 MPV 路径选择框配置
 - `docs/app-icon-api.md`
@@ -64,6 +66,8 @@
   - 对 MPV JSON IPC 的连接、请求响应匹配、异常兜底
 - `src/playback-status.js`
   - 统一播放状态格式，减少 UI 层判断分支
+- `src/playback-sync.js`
+  - 统一观众端 `sync` 消息的目标进度计算与漂移阈值判定
 - `src/sync-server.js` / `src/sync-client.js`
   - 局域网同步通信核心
 - `src/lan-discovery.js`

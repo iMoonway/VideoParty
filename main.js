@@ -12,6 +12,7 @@ const SyncServer = require('./src/sync-server');
 const SyncClient = require('./src/sync-client');
 const { calculateFileHash } = require('./src/file-hash');
 const { createHostStatusReporter } = require('./src/host-sync-status');
+const { buildPlaybackSyncPlan } = require('./src/playback-sync');
 const { buildBrowserWindowIconOptions } = require('./src/app-icon');
 const {
   buildBrowserWindowChromeOptions,
@@ -145,15 +146,24 @@ function startSyncBroadcast() {
   }, 1000);
 }
 
-function applySyncFromHost(data) {
+async function applySyncFromHost(data) {
   if (!mpvClient || !data) return;
 
+  let localTimePos = null;
+  if (typeof data.timePos === 'number') {
+    try {
+      localTimePos = await mpvClient.getProperty('time-pos');
+    } catch {}
+  }
+
+  const syncPlan = buildPlaybackSyncPlan(data, { localTimePos });
+
   try {
-    if (typeof data.timePos === 'number') {
-      mpvClient.sendCommand('seek', [data.timePos, 'absolute']);
+    if (typeof syncPlan.seekTimePos === 'number') {
+      await mpvClient.sendCommand('seek', [syncPlan.seekTimePos, 'absolute']);
     }
-    if (typeof data.paused === 'boolean') {
-      mpvClient.sendCommand('set_property', ['pause', data.paused]);
+    if (typeof syncPlan.paused === 'boolean') {
+      await mpvClient.sendCommand('set_property', ['pause', syncPlan.paused]);
     }
   } catch {}
 }
@@ -274,7 +284,7 @@ ipcMain.handle('calculate-file-hash', async (event, videoPath) => {
 
 ipcMain.handle('apply-playback-sync', async (event, syncState) => {
   try {
-    applySyncFromHost(syncState);
+    await applySyncFromHost(syncState);
     return { success: true };
   } catch (error) {
     return {
@@ -393,9 +403,9 @@ ipcMain.handle('join-room', async (event, mpvPath, videoPath, hostAddress) => {
       sendSyncStatus({ role: 'none', message: '与房主的连接已断开' });
     });
 
-    syncClient.on('message', (data) => {
+    syncClient.on('message', async (data) => {
       if (data.type === 'sync') {
-        applySyncFromHost(data);
+        await applySyncFromHost(data);
       }
     });
 
