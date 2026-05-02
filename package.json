@@ -53,6 +53,7 @@
       "index.html",
       "styles.css",
       "styles-synchro.css",
+      "VideoParty.ico",
       "src/**/*",
       "node_modules/**/*",
       "package.json",
@@ -64,7 +65,7 @@
       "!Qwen.md"
     ],
     "win": {
-      "signAndEditExecutable": false,
+      "icon": "VideoParty.ico",
       "target": [
         {
           "target": "nsis",
@@ -84,6 +85,9 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
+      "installerIcon": "VideoParty.ico",
+      "uninstallerIcon": "VideoParty.ico",
+      "installerHeaderIcon": "VideoParty.ico",
       "artifactName": "${productName}-Setup-${version}.${ext}"
     },
     "portable": {

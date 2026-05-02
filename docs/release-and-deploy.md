@@ -60,6 +60,8 @@ dist/
 
 ### 说明
 
+- 仓库根目录的 `VideoParty.ico` 会同时用于 Windows 应用可执行文件、桌面/开始菜单快捷方式以及 `NSIS` 安装器图标
+- 不要把 `build.win.signAndEditExecutable` 设为 `false`，否则 `Portable` 与应用主 `.exe` 无法写入自定义图标资源
 - 当前打包不会内置 `MPV/mpvnet`
 - 收件人第一次使用时，仍需自行安装 `mpvnet` 或提供可用的 MPV 目录
 - 应用内通过 `MPV 路径` 输入框或“浏览...”按钮指定本地 MPV 路径
