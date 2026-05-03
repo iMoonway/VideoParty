@@ -321,6 +321,26 @@ describe('renderer host room button behavior', () => {
     expect(dom.startPlay.textContent).toBe('连接并播放');
   });
 
+  test('WebRTC 观众重连失败时应提示可重新加入房间并恢复按钮状态', async () => {
+    dom.mpvPath.value = 'C:/mpv';
+    dom.videoPath.value = 'C:/video.mp4';
+    dom.syncAddress.value = '127.0.0.1:8787';
+    dom.roomId.value = 'room-123';
+
+    electronAPI.calculateFileHash.mockResolvedValue({ success: true, fileHash: 'same-hash' });
+    electronAPI.joinWebRTCRoom.mockResolvedValue({ success: true, roomId: 'room-123' });
+    electronAPI.startPlayback.mockResolvedValue({ success: true, title: 'Movie A', message: '播放成功: Movie A' });
+
+    await dom.modeWebRTC.click();
+    await dom.startPlay.click();
+
+    webrtcEventListener({ type: 'reconnect-failed', message: '连接恢复失败，可重新加入房间' });
+
+    expect(electronAPI.applyPlaybackSync).toHaveBeenCalledWith({ paused: true });
+    expect(dom.status.textContent).toBe('连接恢复失败，可重新加入房间');
+    expect(dom.startPlay.textContent).toBe('连接并播放');
+  });
+
   test('缺少新版 WebRTC preload API 时页面仍应能加载并响应模式切换', async () => {
     jest.resetModules();
 

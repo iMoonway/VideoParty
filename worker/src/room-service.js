@@ -2,7 +2,7 @@ import { normalizeStunServerInput } from './stun-config.js';
 import { initializeRoomLifecycle } from './room-lifecycle.js';
 
 const textEncoder = new TextEncoder();
-export const DEFAULT_MAX_AUDIENCE = 8;
+export const DEFAULT_MAX_AUDIENCE = 16;
 
 function randomToken() {
   return crypto.randomUUID().replace(/-/g, '');

@@ -3,7 +3,7 @@
 ## Current Status
 **日期**: 2026-05-03  
 **阶段**: 第三阶段 - WebRTC 远端同步接入（开发中）  
-**测试**: 主项目 149 条测试（149 通过） + Worker 子项目 45 条测试（45 通过），总计 194 条测试全部通过；最新一次验证环境为 Windows / 本地 Electron + 本地信令 Worker，真实 MPV 集成、局域网联机与主项目 WebRTC 单元链路验证已通过
+**测试**: 主项目 153 条测试（145 通过，8 跳过） + Worker 子项目 45 条测试（45 通过），总计 198 条测试（190 通过，8 跳过）；最新一次验证环境为 Windows / 本地 Electron + 本地信令 Worker，真实 MPV 集成、局域网联机与主项目 WebRTC 单元链路验证已通过
 
 ## 已完成功能
 
@@ -49,7 +49,7 @@
 - [x] Durable Object alarm 驱动 TTL / 超时销毁
 - [x] host / audience 重连恢复事件（`peer-offline` / `peer-online`）
 - [x] host 唯一性与同 token 替换策略
-- [x] 房间人数限制（`1 host + 8 audience`）
+- [x] 房间人数限制（`1 host + 16 audience`）
 - [x] 桌面端 WebRTC 模式 UI 接入（信令服务器地址 + 房间号）
 - [x] WebRTC 模式可选 API token 与房间密码输入
 - [x] `preload.js` 接入 Worker 创建 / 加入房间与 WebSocket 信令
@@ -59,6 +59,8 @@
 - [x] WebRTC 房主显式关房信令（`close-room`）与观众断联自动暂停
 - [x] Durable Object WebSocket hibernation 接入，降低空闲信令房间的持续计费
 - [x] Worker 房间管理 API：列出现存房间、按 roomId 删除房间（`VIDEO_PARTY_API_TOKEN` 鉴权）
+- [x] WebRTC host / audience 信令断开后自动复用原 token 重连，避免重新占用 audience 配额
+- [x] audience 重连窗口耗尽时仅提示重新加入，不误报房间已关闭
 
 ## 待完成功能
 
@@ -87,6 +89,7 @@
 - 修复观众侧每秒收到一次 `sync` 时反复绝对 `seek` 导致的周期性卡顿；现在会基于消息 `ts` 补偿传播延迟，并在本地漂移小于 `0.5s` 时跳过本次 `seek`
 - Windows 桌面端现在默认移除 Electron 菜单栏，并使用与应用视觉一致的深色标题栏覆盖层，避免默认工具栏与应用样式割裂
 - Worker 信令房间改用 Cloudflare WebSocket hibernation API，并增加全局房间注册表，便于管理端列出现存房间与主动删除指定房间
+- 修复 WebRTC 断联后立即把房间判死的问题；现在 host / audience 会优先复用原 `hostToken` / `peerToken` 自动重连，观众不会因反复重新 `join` 继续消耗 audience 配额
 
 ## 技术策略
 - TDD 开发，测试位于 `/test`

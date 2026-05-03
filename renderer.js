@@ -89,6 +89,17 @@ if (hasElectronAPIMethod('onWebRTCEvent')) {
       return;
     }
 
+    if (event.type === 'reconnect-failed') {
+      pausePlaybackSilently();
+      stopWebRTCSyncBroadcast();
+      stopPlaybackStatusPolling();
+      clearPlaybackStatus();
+      renderSyncStatus({ role: 'none' });
+      showStatus(event.message || '连接恢复失败，可重新加入房间', 'info');
+      resetButtonStates();
+      return;
+    }
+
     if (event.type === 'error' && event.error) {
       showStatus(`WebRTC 错误: ${event.error}`, 'error');
     }

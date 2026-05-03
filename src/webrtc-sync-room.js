@@ -1,6 +1,8 @@
 const { buildWebRTCIceServers } = require('./webrtc-ice-config');
 
 const DEFAULT_CONNECT_TIMEOUT_MS = 10000;
+const DEFAULT_RECONNECT_DELAY_MS = 1000;
+const DEFAULT_RECONNECT_WINDOW_MS = 5 * 60 * 1000;
 const DATA_CHANNEL_NAME = 'videoparty-sync';
 
 function normalizeSignalServerUrl(input) {
@@ -127,6 +129,12 @@ function createWebRTCSyncRoom(options = {}) {
   const connectTimeoutMs = Number.isInteger(options.connectTimeoutMs) && options.connectTimeoutMs > 0
     ? options.connectTimeoutMs
     : DEFAULT_CONNECT_TIMEOUT_MS;
+  const reconnectDelayMs = Number.isInteger(options.reconnectDelayMs) && options.reconnectDelayMs >= 0
+    ? options.reconnectDelayMs
+    : DEFAULT_RECONNECT_DELAY_MS;
+  const reconnectWindowMs = Number.isInteger(options.reconnectWindowMs) && options.reconnectWindowMs > 0
+    ? options.reconnectWindowMs
+    : DEFAULT_RECONNECT_WINDOW_MS;
 
   let socket = null;
   let role = 'none';
@@ -137,6 +145,12 @@ function createWebRTCSyncRoom(options = {}) {
   let manualClose = false;
   let joinState = null;
   let clientVerified = false;
+  let signalServerUrl = null;
+  let signalToken = null;
+  let roomClosing = false;
+  let reconnectTimer = null;
+  let reconnectStartedAt = 0;
+  let closingEventEmitted = false;
   const peerConnections = new Map();
   const verifiedPeers = new Set();
 
@@ -188,13 +202,30 @@ function createWebRTCSyncRoom(options = {}) {
     }
   }
 
+  function clearReconnectTimer() {
+    if (reconnectTimer !== null) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+  }
+
+  function clearReconnectState() {
+    clearReconnectTimer();
+    reconnectStartedAt = 0;
+    roomClosing = false;
+    closingEventEmitted = false;
+  }
+
   function resetState() {
     cleanupJoinState();
+    clearReconnectState();
     role = 'none';
     roomId = null;
     peerId = null;
     localFileHash = null;
     stunServer = null;
+    signalServerUrl = null;
+    signalToken = null;
     clientVerified = false;
     verifiedPeers.clear();
 
@@ -227,13 +258,72 @@ function createWebRTCSyncRoom(options = {}) {
   }
 
   function handleUnexpectedClose(message) {
-    if (manualClose) {
+    if (manualClose || role === 'none' || closingEventEmitted) {
       return;
     }
 
+    clearReconnectState();
+    closingEventEmitted = true;
     cleanupJoinState(new Error(message));
     emit({ type: 'room-closed', message });
     resetState();
+  }
+
+  function handleReconnectFailed(message) {
+    if (manualClose || role === 'none' || closingEventEmitted) {
+      return;
+    }
+
+    clearReconnectState();
+    closingEventEmitted = true;
+    cleanupJoinState(new Error(message));
+    emit({ type: 'reconnect-failed', message });
+    resetState();
+  }
+
+  function shouldKeepReconnecting() {
+    if (manualClose || roomClosing || role === 'none' || !roomId || !signalServerUrl || !signalToken) {
+      return false;
+    }
+
+    if (reconnectStartedAt === 0) {
+      reconnectStartedAt = Date.now();
+      return true;
+    }
+
+    return (Date.now() - reconnectStartedAt) < reconnectWindowMs;
+  }
+
+  async function reconnectSignalSocket(message) {
+    if (!shouldKeepReconnecting()) {
+      if (role === 'audience') {
+        handleReconnectFailed(message);
+      } else {
+        handleUnexpectedClose(message);
+      }
+      return;
+    }
+
+    clearReconnectTimer();
+
+    reconnectTimer = setTimeout(async () => {
+      reconnectTimer = null;
+
+      if (role === 'audience') {
+        closeConnection('host');
+      }
+
+      try {
+        await connectSocket(signalServerUrl, signalToken);
+        reconnectStartedAt = 0;
+
+        if (role === 'audience' && clientVerified) {
+          emitStatus();
+        }
+      } catch {
+        await reconnectSignalSocket(message);
+      }
+    }, reconnectDelayMs);
   }
 
   function attachChannel(peerKey, channel) {
@@ -412,6 +502,8 @@ function createWebRTCSyncRoom(options = {}) {
         for (const connectedPeerId of message.peers || []) {
           await createHostOffer(connectedPeerId);
         }
+      } else if (role === 'audience' && clientVerified) {
+        emitStatus();
       }
       return;
     }
@@ -432,6 +524,7 @@ function createWebRTCSyncRoom(options = {}) {
     }
 
     if (message.type === 'offer' && role === 'audience') {
+      closeConnection('host');
       const connection = ensureAudiencePeerConnection();
       await connection.peerConnection.setRemoteDescription(message.sdp);
       const answer = await connection.peerConnection.createAnswer();
@@ -463,6 +556,7 @@ function createWebRTCSyncRoom(options = {}) {
     }
 
     if (message.type === 'room-closing') {
+      roomClosing = true;
       handleUnexpectedClose('WebRTC 房间已关闭');
       return;
     }
@@ -533,7 +627,12 @@ function createWebRTCSyncRoom(options = {}) {
           socket = null;
         }
 
-        handleUnexpectedClose('WebRTC 房间连接已断开');
+        if (roomClosing) {
+          handleUnexpectedClose('WebRTC 房间已关闭');
+          return;
+        }
+
+        void reconnectSignalSocket('WebRTC 房间连接已断开');
       };
     });
   }
@@ -559,6 +658,8 @@ function createWebRTCSyncRoom(options = {}) {
       roomId = result.roomId;
       localFileHash = payload.localFileHash;
       stunServer = result.stunServer;
+      signalServerUrl = serverUrl;
+      signalToken = result.hostToken;
 
       await connectSocket(serverUrl, result.hostToken);
 
@@ -595,6 +696,8 @@ function createWebRTCSyncRoom(options = {}) {
       localFileHash = payload.localFileHash;
       stunServer = result.stunServer;
       clientVerified = false;
+      signalServerUrl = serverUrl;
+      signalToken = result.peerToken;
 
       await connectSocket(serverUrl, result.peerToken);
 

@@ -21,6 +21,7 @@
 - 驱动 `offer` / `answer` / `ice-candidate` 协商
 - 创建 `videoparty-sync` DataChannel
 - 处理文件 hash 校验与 `sync` 消息收发
+- 在 host / audience 信令短暂断开时复用原 `hostToken` / `peerToken` 自动重连，并重新协商 `PeerConnection`
 
 导出：
 
@@ -58,6 +59,16 @@
 - `close()`
   - 关闭当前房间连接并清理 `WebSocket` / `RTCPeerConnection`
   - 当当前角色为 host 且信令连接仍在线时，会先发送 `close-room`，显式通知 Worker 关闭房间，避免旧房间残留在 `grace` 状态
+
+## 自动重连
+
+- host 与 audience 在已完成建连后，如果只是信令 `WebSocket` 意外断开，不会立即触发 `room-closed`
+- 客户端会在后台复用原 `hostToken` / `peerToken` 重连信令通道
+- audience 重连后会继续使用原 `peerId`，因此不会额外占用房间 audience 配额
+- host 重连成功后，会基于 Worker 返回的当前在线 peer 列表重新发起 `offer`
+- audience 在收到新的 `offer` 时会丢弃旧的 `PeerConnection` 并重新协商，避免沿用失效连接
+- 只有收到 Worker 的 `room-closing`，或 host 在重连窗口内始终无法恢复时，才会真正发出 `room-closed`
+- audience 在重连窗口内始终无法恢复时，会发出 `reconnect-failed`，提示当前客户端可重新加入房间，但不表示房间一定已被关闭
 
 ## DataChannel 协议
 
@@ -123,7 +134,9 @@
 - `sync-message`
   - 观众收到来自 host 的 `sync` 数据
 - `room-closed`
-  - WebSocket 断开、host 显式关闭房间或 Worker 主动关闭房间
+  - 重连窗口耗尽、host 显式关闭房间或 Worker 主动关闭房间
+- `reconnect-failed`
+  - audience 在重连窗口内始终无法恢复信令连接，需要用户重新加入房间
 - `error`
   - 信令或协商过程中的错误
 
@@ -139,7 +152,7 @@
   2. 调用 `joinWebRTCRoom()`，并按需携带房间密码 / API token，等待 hash 校验通过
   3. 启动 MPV
   4. 收到 `sync-message` 后通过 `applyPlaybackSync()` 应用进度与暂停状态；主进程会基于 `ts` 计算目标进度，并在漂移小于 `0.5s` 时跳过 `seek`
-  5. 若收到 `room-closed`，渲染层会对本地 MPV 执行一次暂停，再恢复按钮状态，避免 host 断联后继续播放
+  5. 若收到 `room-closed` 或 `reconnect-failed`，渲染层会对本地 MPV 执行一次暂停，再恢复按钮状态；其中 `reconnect-failed` 仅表示当前观众需要重新加入，不等同于房间已关闭
 
 ## 当前约束
 

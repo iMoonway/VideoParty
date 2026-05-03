@@ -115,7 +115,7 @@
 
 说明：
 
-- 每个房间固定限制为 `1 host + 8 audience`
+- 每个房间固定限制为 `1 host + 16 audience`
 - `peerToken` 用于 audience 后续 WebSocket 建连与断线重连
 - 旧 token 的重连不受 audience 容量上限影响
 - `password` 可留空；留空时代表按无密码房间访问

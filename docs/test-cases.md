@@ -360,6 +360,9 @@
 | 91b | 房主与观众通过信令完成握手、hash 校验并收发 sync | audience join 成功且收到 host 的 `sync` 消息 | ✅ PASS |
 | 91c | hash 不一致时拒绝观众加入 | 抛出“影片文件不一致，无法加入房间” | ✅ PASS |
 | 91d | 房主关闭房间时向 Worker 发送 `close-room` 并通知观众断开 | host 发出 `close-room`，audience 收到 `room-closed` | ✅ PASS |
+| 91e | 观众信令断开后自动重连并复用原 `peerToken` | 不重新 `join`，重连后仍可收到 host 的 `sync` | ✅ PASS |
+| 91f | 房主信令断开后自动重连并保留原房间 | host 重连后重新协商，audience 继续收到 `sync` | ✅ PASS |
+| 91g | 观众重连窗口耗尽时发出 `reconnect-failed` | 不误报 `room-closed`，提示可重新加入房间 | ✅ PASS |
 
 ---
 
@@ -430,7 +433,7 @@ npm test -- --testPathPattern="integration"
 | W5 | 创建房间记录时保存 hash 与 STUN 配置 | password 以 hash 保存，STUN 配置正确 | ✅ PASS |
 | W6 | 创建房间记录时默认使用 Cloudflare STUN | 返回默认 STUN 配置 | ✅ PASS |
 | W7 | 创建 audience 会话后可通过 token 找回 peer | token -> peerId 映射正确 | ✅ PASS |
-| W8 | 默认第 9 个 audience 被拒绝 | 抛出 `Room audience capacity reached` | ✅ PASS |
+| W8 | 默认第 17 个 audience 被拒绝 | 抛出 `Room audience capacity reached` | ✅ PASS |
 
 **文件:** `worker/test/room-lifecycle.test.js`
 
@@ -507,14 +510,14 @@ npm test
 
 | 指标 | 数量 |
 |------|------|
-| 主项目测试数 | 149 |
-| 主项目通过 | 149 |
+| 主项目测试数 | 153 |
+| 主项目通过 | 145 |
 | Worker 测试数 | 45 |
 | Worker 通过 | 45 |
-| 总测试数 | 194 |
-| 总通过 | 194 |
+| 总测试数 | 198 |
+| 总通过 | 190 |
 | 失败 | 0 |
-| 跳过 | 0 |
+| 跳过 | 8 |
 
 **最后运行时间**: 2026-05-03
 

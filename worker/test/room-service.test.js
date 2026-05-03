@@ -75,7 +75,7 @@ test('createAudienceSession appends a joinable audience token', async () => {
   });
 });
 
-test('createAudienceSession rejects the 9th audience by default', async () => {
+test('createAudienceSession rejects the 17th audience by default', async () => {
   const room = await createRoomRecord({
     roomId: 'room-4',
     password: 'secret-pass',
@@ -83,7 +83,7 @@ test('createAudienceSession rejects the 9th audience by default', async () => {
     hostToken: 'room-4-host'
   });
 
-  for (let index = 0; index < 8; index += 1) {
+  for (let index = 0; index < 16; index += 1) {
     createAudienceSession(room, {
       token: `audience-token-${index}`,
       peerId: `peer-${index}`,
@@ -92,8 +92,8 @@ test('createAudienceSession rejects the 9th audience by default', async () => {
   }
 
   assert.throws(() => createAudienceSession(room, {
-    token: 'audience-token-9',
-    peerId: 'peer-9',
+    token: 'audience-token-17',
+    peerId: 'peer-17',
     createdAt: 20
   }), /Room audience capacity reached/);
 });

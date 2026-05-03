@@ -194,6 +194,10 @@ function flushAsync() {
   return new Promise((resolve) => setImmediate(resolve));
 }
 
+function flushTimers(delayMs = 0) {
+  return new Promise((resolve) => setTimeout(resolve, delayMs));
+}
+
 describe('WebRTCSyncRoom', () => {
   test('应该规范化裸信令服务器地址', () => {
     expect(normalizeSignalServerUrl('127.0.0.1:8787')).toBe('http://127.0.0.1:8787');
@@ -574,5 +578,377 @@ describe('WebRTCSyncRoom', () => {
 
     expect(hostSocket.sent).toContainEqual({ type: 'close-room' });
     expect(events).toContainEqual({ type: 'room-closed', message: 'WebRTC 房间已关闭' });
+  });
+
+  test('观众信令断开后应使用原 peerToken 自动重连而不是重新 join', async () => {
+    const events = [];
+    const sockets = [];
+    const peerConnectionFactory = new MockPeerConnectionFactory();
+    const fetchImpl = jest.fn(async (url) => {
+      if (url === 'http://127.0.0.1:8787/api/rooms') {
+        return createJsonResponse({
+          success: true,
+          roomId: 'room-123',
+          hostToken: 'host-token',
+          stunServer: { host: 'stun.cloudflare.com', port: 3478 }
+        }, 201);
+      }
+
+      if (url === 'http://127.0.0.1:8787/api/rooms/room-123/join') {
+        return createJsonResponse({
+          success: true,
+          roomId: 'room-123',
+          role: 'audience',
+          peerId: 'peer-1',
+          peerToken: 'peer-token',
+          stunServer: { host: 'stun.cloudflare.com', port: 3478 }
+        });
+      }
+
+      throw new Error(`Unexpected fetch URL: ${url}`);
+    });
+
+    let hostSocket = null;
+    let audienceSocket = null;
+    const relaySignal = (message, sourceSocket) => {
+      if (sourceSocket === hostSocket && audienceSocket) {
+        audienceSocket.emitMessage({
+          ...message,
+          sourcePeerId: 'host'
+        });
+        return;
+      }
+
+      if (sourceSocket === audienceSocket && hostSocket) {
+        hostSocket.emitMessage({
+          ...message,
+          sourcePeerId: 'peer-1',
+          targetPeerId: 'host'
+        });
+      }
+    };
+
+    const webSocketFactory = (url) => {
+      const socket = new MockWebSocket(url);
+      socket.serverHandler = relaySignal;
+      sockets.push(socket);
+
+      if (url.includes('token=host-token')) {
+        hostSocket = socket;
+      }
+
+      if (url.includes('token=peer-token')) {
+        audienceSocket = socket;
+      }
+
+      return socket;
+    };
+
+    const hostRoom = createWebRTCSyncRoom({
+      fetchImpl,
+      webSocketFactory,
+      peerConnectionFactory: peerConnectionFactory.create,
+      connectTimeoutMs: 50,
+      reconnectDelayMs: 0,
+      onEvent: (event) => events.push(event)
+    });
+    const audienceRoom = createWebRTCSyncRoom({
+      fetchImpl,
+      webSocketFactory,
+      peerConnectionFactory: peerConnectionFactory.create,
+      connectTimeoutMs: 50,
+      reconnectDelayMs: 0,
+      onEvent: (event) => events.push(event)
+    });
+
+    const hostPromise = hostRoom.host({
+      serverUrl: '127.0.0.1:8787',
+      localFileHash: 'same-hash'
+    });
+    await flushAsync();
+    hostSocket.open();
+    hostSocket.emitMessage({ type: 'welcome', role: 'host', peerId: 'host', peers: [] });
+    await hostPromise;
+
+    const joinPromise = audienceRoom.join({
+      serverUrl: '127.0.0.1:8787',
+      roomId: 'room-123',
+      localFileHash: 'same-hash'
+    });
+    await flushAsync();
+    audienceSocket.open();
+    audienceSocket.emitMessage({ type: 'welcome', role: 'audience', peerId: 'peer-1' });
+    hostSocket.emitMessage({ type: 'peer-joined', peerId: 'peer-1' });
+    await joinPromise;
+
+    const originalAudienceSocket = audienceSocket;
+    originalAudienceSocket.close();
+    await flushTimers();
+    await flushAsync();
+    await flushAsync();
+
+    expect(sockets).toHaveLength(3);
+    expect(audienceSocket).not.toBe(originalAudienceSocket);
+    expect(audienceSocket.url).toContain('token=peer-token');
+
+    audienceSocket.open();
+    audienceSocket.emitMessage({ type: 'welcome', role: 'audience', peerId: 'peer-1' });
+    hostSocket.emitMessage({ type: 'peer-online', peerId: 'peer-1' });
+    await flushAsync();
+
+    await hostRoom.broadcastSync({ type: 'sync', timePos: 24, paused: false, duration: 42, ts: 2 });
+
+    expect(events).toContainEqual({
+      type: 'sync-message',
+      data: { type: 'sync', timePos: 24, paused: false, duration: 42, ts: 2 }
+    });
+    expect(events).not.toContainEqual({ type: 'room-closed', message: 'WebRTC 房间连接已断开' });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+
+    hostRoom.close();
+    audienceRoom.close();
+  });
+
+  test('房主信令断开后应自动重连并保留原房间', async () => {
+    const audienceEvents = [];
+    const hostEvents = [];
+    const sockets = [];
+    const peerConnectionFactory = new MockPeerConnectionFactory();
+    const fetchImpl = jest.fn(async (url) => {
+      if (url === 'http://127.0.0.1:8787/api/rooms') {
+        return createJsonResponse({
+          success: true,
+          roomId: 'room-123',
+          hostToken: 'host-token',
+          stunServer: { host: 'stun.cloudflare.com', port: 3478 }
+        }, 201);
+      }
+
+      if (url === 'http://127.0.0.1:8787/api/rooms/room-123/join') {
+        return createJsonResponse({
+          success: true,
+          roomId: 'room-123',
+          role: 'audience',
+          peerId: 'peer-1',
+          peerToken: 'peer-token',
+          stunServer: { host: 'stun.cloudflare.com', port: 3478 }
+        });
+      }
+
+      throw new Error(`Unexpected fetch URL: ${url}`);
+    });
+
+    let hostSocket = null;
+    let audienceSocket = null;
+    const relaySignal = (message, sourceSocket) => {
+      if (sourceSocket === hostSocket && audienceSocket) {
+        audienceSocket.emitMessage({
+          ...message,
+          sourcePeerId: 'host'
+        });
+        return;
+      }
+
+      if (sourceSocket === audienceSocket && hostSocket) {
+        hostSocket.emitMessage({
+          ...message,
+          sourcePeerId: 'peer-1',
+          targetPeerId: 'host'
+        });
+      }
+    };
+
+    const webSocketFactory = (url) => {
+      const socket = new MockWebSocket(url);
+      socket.serverHandler = relaySignal;
+      sockets.push(socket);
+
+      if (url.includes('token=host-token')) {
+        hostSocket = socket;
+      }
+
+      if (url.includes('token=peer-token')) {
+        audienceSocket = socket;
+      }
+
+      return socket;
+    };
+
+    const hostRoom = createWebRTCSyncRoom({
+      fetchImpl,
+      webSocketFactory,
+      peerConnectionFactory: peerConnectionFactory.create,
+      connectTimeoutMs: 50,
+      reconnectDelayMs: 0,
+      onEvent: (event) => hostEvents.push(event)
+    });
+    const audienceRoom = createWebRTCSyncRoom({
+      fetchImpl,
+      webSocketFactory,
+      peerConnectionFactory: peerConnectionFactory.create,
+      connectTimeoutMs: 50,
+      reconnectDelayMs: 0,
+      onEvent: (event) => audienceEvents.push(event)
+    });
+
+    const hostPromise = hostRoom.host({
+      serverUrl: '127.0.0.1:8787',
+      localFileHash: 'same-hash'
+    });
+    await flushAsync();
+    hostSocket.open();
+    hostSocket.emitMessage({ type: 'welcome', role: 'host', peerId: 'host', peers: [] });
+    await hostPromise;
+
+    const joinPromise = audienceRoom.join({
+      serverUrl: '127.0.0.1:8787',
+      roomId: 'room-123',
+      localFileHash: 'same-hash'
+    });
+    await flushAsync();
+    audienceSocket.open();
+    audienceSocket.emitMessage({ type: 'welcome', role: 'audience', peerId: 'peer-1' });
+    hostSocket.emitMessage({ type: 'peer-joined', peerId: 'peer-1' });
+    await joinPromise;
+
+    const originalHostSocket = hostSocket;
+    originalHostSocket.close();
+    await flushTimers();
+    await flushAsync();
+    await flushAsync();
+
+    expect(sockets).toHaveLength(3);
+    expect(hostSocket).not.toBe(originalHostSocket);
+    expect(hostSocket.url).toContain('token=host-token');
+
+    hostSocket.open();
+    hostSocket.emitMessage({ type: 'welcome', role: 'host', peerId: 'host', peers: ['peer-1'], resumed: true });
+    await flushAsync();
+
+    await hostRoom.broadcastSync({ type: 'sync', timePos: 36, paused: true, duration: 42, ts: 3 });
+
+    expect(audienceEvents).toContainEqual({
+      type: 'sync-message',
+      data: { type: 'sync', timePos: 36, paused: true, duration: 42, ts: 3 }
+    });
+    expect(hostEvents).not.toContainEqual({ type: 'room-closed', message: 'WebRTC 房间连接已断开' });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+
+    hostRoom.close();
+    audienceRoom.close();
+  });
+
+  test('观众重连窗口耗尽后应发出 reconnect-failed 而不是 room-closed', async () => {
+    const events = [];
+    const sockets = [];
+    const peerConnectionFactory = new MockPeerConnectionFactory();
+    const fetchImpl = jest.fn(async (url) => {
+      if (url === 'http://127.0.0.1:8787/api/rooms') {
+        return createJsonResponse({
+          success: true,
+          roomId: 'room-123',
+          hostToken: 'host-token',
+          stunServer: { host: 'stun.cloudflare.com', port: 3478 }
+        }, 201);
+      }
+
+      if (url === 'http://127.0.0.1:8787/api/rooms/room-123/join') {
+        return createJsonResponse({
+          success: true,
+          roomId: 'room-123',
+          role: 'audience',
+          peerId: 'peer-1',
+          peerToken: 'peer-token',
+          stunServer: { host: 'stun.cloudflare.com', port: 3478 }
+        });
+      }
+
+      throw new Error(`Unexpected fetch URL: ${url}`);
+    });
+
+    let hostSocket = null;
+    let audienceSocket = null;
+    const relaySignal = (message, sourceSocket) => {
+      if (sourceSocket === hostSocket && audienceSocket) {
+        audienceSocket.emitMessage({
+          ...message,
+          sourcePeerId: 'host'
+        });
+        return;
+      }
+
+      if (sourceSocket === audienceSocket && hostSocket) {
+        hostSocket.emitMessage({
+          ...message,
+          sourcePeerId: 'peer-1',
+          targetPeerId: 'host'
+        });
+      }
+    };
+
+    const webSocketFactory = (url) => {
+      const socket = new MockWebSocket(url);
+      socket.serverHandler = relaySignal;
+      sockets.push(socket);
+
+      if (url.includes('token=host-token')) {
+        hostSocket = socket;
+      }
+
+      if (url.includes('token=peer-token')) {
+        audienceSocket = socket;
+      }
+
+      return socket;
+    };
+
+    const hostRoom = createWebRTCSyncRoom({
+      fetchImpl,
+      webSocketFactory,
+      peerConnectionFactory: peerConnectionFactory.create,
+      connectTimeoutMs: 5,
+      reconnectDelayMs: 0,
+      reconnectWindowMs: 10,
+      onEvent: (event) => events.push(event)
+    });
+    const audienceRoom = createWebRTCSyncRoom({
+      fetchImpl,
+      webSocketFactory,
+      peerConnectionFactory: peerConnectionFactory.create,
+      connectTimeoutMs: 5,
+      reconnectDelayMs: 0,
+      reconnectWindowMs: 10,
+      onEvent: (event) => events.push(event)
+    });
+
+    const hostPromise = hostRoom.host({
+      serverUrl: '127.0.0.1:8787',
+      localFileHash: 'same-hash'
+    });
+    await flushAsync();
+    hostSocket.open();
+    hostSocket.emitMessage({ type: 'welcome', role: 'host', peerId: 'host', peers: [] });
+    await hostPromise;
+
+    const joinPromise = audienceRoom.join({
+      serverUrl: '127.0.0.1:8787',
+      roomId: 'room-123',
+      localFileHash: 'same-hash'
+    });
+    await flushAsync();
+    audienceSocket.open();
+    audienceSocket.emitMessage({ type: 'welcome', role: 'audience', peerId: 'peer-1' });
+    hostSocket.emitMessage({ type: 'peer-joined', peerId: 'peer-1' });
+    await joinPromise;
+
+    audienceSocket.close();
+    await flushTimers(30);
+    await flushAsync();
+
+    expect(events).toContainEqual({ type: 'reconnect-failed', message: 'WebRTC 房间连接已断开' });
+    expect(events).not.toContainEqual({ type: 'room-closed', message: 'WebRTC 房间连接已断开' });
+
+    hostRoom.close();
+    audienceRoom.close();
   });
 });
