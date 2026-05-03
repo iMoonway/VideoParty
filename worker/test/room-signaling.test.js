@@ -164,3 +164,30 @@ test('host can request the room to close explicitly', () => {
   assert.equal(closed, true);
   assert.deepEqual(host.sent, []);
 });
+
+test('restored peers rebuild hub state without replaying welcome messages', () => {
+  const hub = new RoomSignalingHub();
+  const host = createPeer('host', 'host');
+  const audience = createPeer('audience', 'peer-1');
+
+  hub.restore(host);
+  hub.restore(audience);
+
+  assert.deepEqual(host.sent, []);
+  assert.deepEqual(audience.sent, []);
+
+  hub.handleMessage('host', JSON.stringify({
+    type: 'offer',
+    targetPeerId: 'peer-1',
+    sdp: 'offer-sdp'
+  }));
+
+  assert.deepEqual(audience.sent, [
+    {
+      type: 'offer',
+      sourcePeerId: 'host',
+      targetPeerId: 'peer-1',
+      sdp: 'offer-sdp'
+    }
+  ]);
+});

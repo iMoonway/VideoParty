@@ -11,13 +11,15 @@
 ## 项目结构
 
 - `worker/src/index.js`
-  - Worker 入口与 `RoomDurableObject` 实现
+  - Worker 入口、`RoomDurableObject` 与 `RoomRegistryDurableObject` 实现
 - `worker/src/worker-app.js`
-  - HTTP 路由、Bearer 鉴权、WebSocket 路由转发
+  - HTTP 路由、Bearer 鉴权、WebSocket 路由转发与房间管理 API
 - `worker/src/room-service.js`
   - 房间记录、密码哈希、token 与 audience 配额管理
+- `worker/src/room-registry.js`
+  - 房间注册表快照格式与存储 key 规则
 - `worker/src/room-signaling.js`
-  - `offer` / `answer` / `ice-candidate` 消息转发规则
+  - `offer` / `answer` / `ice-candidate` 消息转发规则，以及 hibernation 恢复后的内存态重建
 - `worker/src/room-lifecycle.js`
   - 房间状态机、TTL 与过期判断
 - `worker/src/stun-config.js`
@@ -118,6 +120,79 @@
 - 旧 token 的重连不受 audience 容量上限影响
 - `password` 可留空；留空时代表按无密码房间访问
 
+### `GET /api/rooms`
+
+列出当前注册表中仍存在的房间快照。
+
+请求头：
+
+- `Authorization: Bearer <VIDEO_PARTY_API_TOKEN>`
+  - 当 Worker 配置了 `VIDEO_PARTY_API_TOKEN` 时必填
+
+成功返回：
+
+```json
+{
+  "success": true,
+  "rooms": [
+    {
+      "roomId": "be1a336bfda6",
+      "createdAt": 1714543200000,
+      "status": "active",
+      "activatedAt": 1714543210000,
+      "hostConnectedAt": 1714543210000,
+      "hostDisconnectedAt": null,
+      "lastActivityAt": 1714543260000,
+      "expiresAt": 1714557600000,
+      "closedAt": null,
+      "stunServer": {
+        "host": "stun.cloudflare.com",
+        "port": 3478
+      },
+      "maxAudience": 8,
+      "audienceCount": 2,
+      "connectedAudienceCount": 1,
+      "hostOnline": true
+    }
+  ]
+}
+```
+
+说明：
+
+- 返回的是房间快照，不包含 `hostToken`、`peerToken`、`passwordHash` 等敏感字段
+- `audienceCount` 为已签发 audience 会话总数
+- `connectedAudienceCount` 为当前在线 audience 数量
+- 该接口仅用于房间管理/运维视角，不参与客户端正常 join 流程
+
+### `DELETE /api/rooms/:roomId`
+
+显式删除指定房间。
+
+请求头：
+
+- `Authorization: Bearer <VIDEO_PARTY_API_TOKEN>`
+  - 当 Worker 配置了 `VIDEO_PARTY_API_TOKEN` 时必填
+
+成功返回：
+
+```json
+{
+  "success": true,
+  "roomId": "be1a336bfda6",
+  "deleted": true
+}
+```
+
+失败返回：
+
+- `404`: `Room not found`
+
+说明：
+
+- 删除时会向在线连接广播 `room-closing`
+- 删除后会同时清理单房间存储与全局房间注册表条目
+
 ### `GET /ws/rooms/:roomId?token=...`
 
 建立房间级 WebSocket 信令连接。
@@ -132,6 +207,13 @@
 
 - WebSocket 连接阶段不再要求全局 `API token`
 - 全局入口鉴权只放在房间创建 / 加入接口上
+
+## WebSocket Hibernation
+
+- `RoomDurableObject` 现在通过 `ctx.acceptWebSocket(server)` 接入信令连接，而不是普通 `server.accept()`
+- 连接附件中会保存 `role` 与 `peerId`，便于对象在被唤醒后重建路由表
+- 当房间空闲时，Cloudflare 可以让该 DO 进入 hibernation，从而避免因常驻信令连接持续累计高额 duration
+- hibernation 恢复后不会重放 `welcome` / `peer-joined`，仅重建内存中的 host/audience 映射，后续消息继续按原 token 和 peerId 路由
 
 ## 信令消息
 
@@ -193,6 +275,7 @@
 - 向在线连接发送 `room-closing`
 - 主动关闭 socket
 - 清空房间存储
+- 删除对应房间注册表条目
 
 ## 重连与唯一性规则
 
@@ -201,8 +284,15 @@
 - audience 使用原 `peerToken` 重连时，保留原 `peerId`
 - 重连只恢复身份和房间上下文，不恢复旧的 `offer/answer` 协商状态
 - 客户端重连后，应重新发起 `offer/answer/ice-candidate` 流程
+- 若 DO 在无事件期间进入 hibernation，现有在线 socket 不会因此断开；有新消息到达时，DO 会被唤醒并根据附件恢复 peer 路由
 
 ## 本地开发
+
+先复制配置模板：
+
+- 将 `worker/wrangler.example.jsonc` 复制为 `worker/wrangler.jsonc`
+- `worker/wrangler.jsonc` 仅用于本地开发 / 个人部署，不提交到仓库
+- 如果你在 Cloudflare Dashboard 中管理自定义域名，就不要在 `worker/wrangler.jsonc` 里再写 `routes`
 
 在 `worker/` 目录下：
 

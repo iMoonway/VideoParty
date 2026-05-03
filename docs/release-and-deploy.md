@@ -70,6 +70,33 @@ dist/
 
 在 `worker/` 目录下执行。
 
+### 准备本地配置
+
+- 仓库公开部分只保留模板文件：`worker/wrangler.example.jsonc`
+- 首次部署前，将 `worker/wrangler.example.jsonc` 复制为 `worker/wrangler.jsonc`
+- `worker/wrangler.jsonc` 是你的本地私有配置，不提交到仓库
+- 如果你已经在 Cloudflare Dashboard 中绑定了自定义域名，建议不要在 `worker/wrangler.jsonc` 里再配置 `routes`
+
+建议按下面的边界管理：
+
+需要同步到 Git 的文件：
+
+- `worker/src/**`
+- `worker/test/**`
+- `worker/package.json`
+- `worker/package-lock.json`
+- `worker/wrangler.example.jsonc`
+- 相关文档
+
+不要同步到 Git 的文件：
+
+- `worker/wrangler.jsonc`
+- `worker/.dev.vars*`
+- `worker/.wrangler/`
+- `worker/node_modules/`
+- 真实的 `VIDEO_PARTY_API_TOKEN`
+- 你个人账号下的自定义域名、路由、测试环境地址
+
 ### 安装依赖
 
 ```bash
@@ -88,6 +115,24 @@ npx wrangler login
 ```bash
 npm run deploy
 ```
+
+如果 `npm run deploy` 提示本地配置和远端配置冲突，通常表示同一类配置同时存在于：
+
+- 本地 `worker/wrangler.jsonc`
+- Cloudflare Dashboard 远端配置
+
+最常见的冲突项就是 `routes` / `custom domain`。
+
+推荐只选一个配置源：
+
+1. 自定义域名由 Dashboard 管理：本地 `worker/wrangler.jsonc` 不写 `routes`
+2. 自定义域名由 Git 管理：把 `routes` 写进 `worker/wrangler.jsonc`，同时避免在 Dashboard 中再手工维护同一条绑定
+
+对于公开仓库，通常更推荐第 1 种：
+
+- 仓库保留通用 Worker 结构
+- 每个部署者在自己本地填自己的 `name`、域名和路由
+- Secret 继续通过 `wrangler secret put` 或 Dashboard 配置
 
 部署完成后会得到一个默认地址，通常类似：
 
@@ -146,6 +191,8 @@ https://videoparty-api.example.com
 
 7. 等待证书和路由生效
 
+如果你采用这种 Dashboard 绑定方式，后续本地 `worker/wrangler.jsonc` 里应继续不写 `routes`，避免下一次 `npm run deploy` 时再次发生冲突。
+
 绑定完成后，桌面端的 `信令服务器地址` 可以直接填写：
 
 ```text
@@ -181,3 +228,13 @@ https://videoparty-api.example.com
 ### 能不能把 MPV 一起打进去？
 
 可以，但当前仓库还没有做这部分集成。现在的打包方案默认不内置 MPV。
+
+### `npm run deploy` 提示和远端配置冲突怎么办？
+
+先检查冲突的是不是 `routes`、`custom domain` 或其他 Dashboard 已托管的绑定。
+
+处理原则：
+
+1. 通用项目配置保留在仓库中，比如 `main`、`durable_objects`、`migrations`、`compatibility_date`
+2. 个人或环境相关配置只保留在本地或 Dashboard 中，比如 `worker name`、域名、路由、secret
+3. 同一项配置不要同时在 `worker/wrangler.jsonc` 和 Dashboard 中维护

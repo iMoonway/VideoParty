@@ -354,6 +354,149 @@ test('join route returns 405 for unsupported methods', async () => {
   assert.equal(response.headers.get('allow'), 'POST');
 });
 
+test('GET /api/rooms lists all existing rooms through the registry durable object', async () => {
+  let listCalled = false;
+  const app = createWorkerApp();
+  const env = {
+    VIDEO_PARTY_API_TOKEN: 'top-secret',
+    ROOM_REGISTRY: {
+      getByName(name) {
+        assert.equal(name, '__room_registry__');
+        return {
+          async listRooms() {
+            listCalled = true;
+            return {
+              success: true,
+              rooms: [
+                {
+                  roomId: 'room-xyz',
+                  status: 'active',
+                  audienceCount: 2,
+                  connectedAudienceCount: 1,
+                  hostOnline: true
+                }
+              ]
+            };
+          }
+        };
+      }
+    }
+  };
+
+  const response = await app.fetch(new Request('https://example.com/api/rooms', {
+    method: 'GET',
+    headers: {
+      authorization: 'Bearer top-secret'
+    }
+  }), env);
+
+  assert.equal(response.status, 200);
+  assert.equal(listCalled, true);
+  assert.deepEqual(await readJson(response), {
+    success: true,
+    rooms: [
+      {
+        roomId: 'room-xyz',
+        status: 'active',
+        audienceCount: 2,
+        connectedAudienceCount: 1,
+        hostOnline: true
+      }
+    ]
+  });
+});
+
+test('GET /api/rooms requires a matching bearer token when api auth is enabled', async () => {
+  const app = createWorkerApp();
+  const env = {
+    VIDEO_PARTY_API_TOKEN: 'top-secret',
+    ROOM_REGISTRY: {
+      getByName() {
+        throw new Error('should not be called');
+      }
+    }
+  };
+
+  const response = await app.fetch(new Request('https://example.com/api/rooms', {
+    method: 'GET'
+  }), env);
+
+  assert.equal(response.status, 401);
+  assert.deepEqual(await readJson(response), {
+    success: false,
+    error: 'Unauthorized'
+  });
+});
+
+test('DELETE /api/rooms/:roomId removes the target room through the matching durable object', async () => {
+  let deletedRoomId = null;
+  const app = createWorkerApp();
+  const env = {
+    VIDEO_PARTY_API_TOKEN: 'top-secret',
+    ROOMS: {
+      getByName(roomId) {
+        deletedRoomId = roomId;
+        return {
+          async deleteRoom() {
+            return {
+              success: true,
+              roomId,
+              deleted: true
+            };
+          }
+        };
+      }
+    }
+  };
+
+  const response = await app.fetch(new Request('https://example.com/api/rooms/my%20room', {
+    method: 'DELETE',
+    headers: {
+      authorization: 'Bearer top-secret'
+    }
+  }), env);
+
+  assert.equal(response.status, 200);
+  assert.equal(deletedRoomId, 'my room');
+  assert.deepEqual(await readJson(response), {
+    success: true,
+    roomId: 'my room',
+    deleted: true
+  });
+});
+
+test('DELETE /api/rooms/:roomId requires a matching bearer token when api auth is enabled', async () => {
+  const app = createWorkerApp();
+  const env = {
+    VIDEO_PARTY_API_TOKEN: 'top-secret',
+    ROOMS: {
+      getByName() {
+        throw new Error('should not be called');
+      }
+    }
+  };
+
+  const response = await app.fetch(new Request('https://example.com/api/rooms/room-xyz', {
+    method: 'DELETE'
+  }), env);
+
+  assert.equal(response.status, 401);
+  assert.deepEqual(await readJson(response), {
+    success: false,
+    error: 'Unauthorized'
+  });
+});
+
+test('room management route rejects unsupported methods', async () => {
+  const app = createWorkerApp();
+  const response = await app.fetch(new Request('https://example.com/api/rooms/room-xyz', {
+    method: 'POST'
+  }), { ROOMS: { getByName() {} } });
+
+  assert.equal(response.status, 405);
+  assert.equal(response.headers.get('allow'), 'DELETE');
+});
+
 test('websocket route forwards requests to the matching durable object', async () => {
   let receivedRequest = null;
   const app = createWorkerApp();

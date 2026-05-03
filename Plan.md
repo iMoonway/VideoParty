@@ -1,9 +1,9 @@
 # VideoParty Plan
 
 ## Current Status
-**日期**: 2026-05-02  
+**日期**: 2026-05-03  
 **阶段**: 第三阶段 - WebRTC 远端同步接入（开发中）  
-**测试**: 主项目 149 条测试（149 通过） + Worker 子项目 36 条测试（36 通过），总计 185 条测试全部通过；最新一次验证环境为 Windows / 本地 Electron + 本地信令 Worker，真实 MPV 集成、局域网联机与主项目 WebRTC 单元链路验证已通过
+**测试**: 主项目 149 条测试（149 通过） + Worker 子项目 45 条测试（45 通过），总计 194 条测试全部通过；最新一次验证环境为 Windows / 本地 Electron + 本地信令 Worker，真实 MPV 集成、局域网联机与主项目 WebRTC 单元链路验证已通过
 
 ## 已完成功能
 
@@ -57,6 +57,8 @@
 - [x] WebRTC 模式文件 hash 校验与同步消息收发
 - [x] 房主自定义房间号创建与 URL 编码 roomId 兼容
 - [x] WebRTC 房主显式关房信令（`close-room`）与观众断联自动暂停
+- [x] Durable Object WebSocket hibernation 接入，降低空闲信令房间的持续计费
+- [x] Worker 房间管理 API：列出现存房间、按 roomId 删除房间（`VIDEO_PARTY_API_TOKEN` 鉴权）
 
 ## 待完成功能
 
@@ -84,6 +86,7 @@
 - 当局域网 / WebRTC 观众侧检测到断联或房间关闭时，渲染层会先触发一次本地暂停，避免在失去同步源后继续播放
 - 修复观众侧每秒收到一次 `sync` 时反复绝对 `seek` 导致的周期性卡顿；现在会基于消息 `ts` 补偿传播延迟，并在本地漂移小于 `0.5s` 时跳过本次 `seek`
 - Windows 桌面端现在默认移除 Electron 菜单栏，并使用与应用视觉一致的深色标题栏覆盖层，避免默认工具栏与应用样式割裂
+- Worker 信令房间改用 Cloudflare WebSocket hibernation API，并增加全局房间注册表，便于管理端列出现存房间与主动删除指定房间
 
 ## 技术策略
 - TDD 开发，测试位于 `/test`

@@ -50,6 +50,15 @@ export class RoomSignalingHub {
     }
   }
 
+  restore(peer) {
+    if (peer.role === 'host') {
+      this.host = peer;
+      return;
+    }
+
+    this.audience.set(peer.peerId, peer);
+  }
+
   disconnect(peerId) {
     if (peerId === 'host') {
       this.host = null;

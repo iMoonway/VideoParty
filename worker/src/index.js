@@ -15,8 +15,30 @@ import {
   findPeerByToken,
   verifyRoomPassword
 } from './room-service.js';
+import {
+  REGISTRY_ROOM_NAME,
+  buildRoomRegistryEntry,
+  buildRoomRegistryStorageKey
+} from './room-registry.js';
 import { RoomSignalingHub } from './room-signaling.js';
 import { createWorkerApp } from './worker-app.js';
+
+function buildSocketAttachment(peer) {
+  return {
+    role: peer.role,
+    peerId: peer.peerId
+  };
+}
+
+function buildConnectionFromSocket(socket, peer) {
+  return {
+    role: peer.role,
+    peerId: peer.peerId,
+    send(message) {
+      socket.send(JSON.stringify(message));
+    }
+  };
+}
 
 export class RoomDurableObject extends DurableObject {
   constructor(ctx, env) {
@@ -25,6 +47,7 @@ export class RoomDurableObject extends DurableObject {
     this.env = env;
     this.signalingHub = this.createSignalingHub();
     this.liveSockets = new Map();
+    this.restoreHibernatedSockets();
   }
 
   createSignalingHub() {
@@ -35,9 +58,51 @@ export class RoomDurableObject extends DurableObject {
     });
   }
 
+  restoreHibernatedSockets() {
+    for (const socket of this.ctx.getWebSockets()) {
+      const attachment = socket.deserializeAttachment();
+      if (!attachment || typeof attachment.role !== 'string' || typeof attachment.peerId !== 'string') {
+        try {
+          socket.close(1008, 'Missing websocket attachment');
+        } catch {}
+        continue;
+      }
+
+      this.liveSockets.set(attachment.peerId, socket);
+      this.signalingHub.restore(buildConnectionFromSocket(socket, attachment));
+    }
+  }
+
+  getRoomRegistryStub() {
+    if (!this.env.ROOM_REGISTRY || typeof this.env.ROOM_REGISTRY.getByName !== 'function') {
+      return null;
+    }
+
+    return this.env.ROOM_REGISTRY.getByName(REGISTRY_ROOM_NAME);
+  }
+
+  async syncRoomRegistry(room) {
+    const registry = this.getRoomRegistryStub();
+    if (!registry || typeof registry.updateRoom !== 'function') {
+      return;
+    }
+
+    await registry.updateRoom(buildRoomRegistryEntry(room));
+  }
+
+  async deleteRoomRegistryEntry(roomId) {
+    const registry = this.getRoomRegistryStub();
+    if (!registry || typeof registry.deleteRoom !== 'function') {
+      return;
+    }
+
+    await registry.deleteRoom(roomId);
+  }
+
   async persistRoom(room) {
     await this.ctx.storage.put('room', room);
     await this.ctx.storage.setAlarm(room.expiresAt);
+    await this.syncRoomRegistry(room);
   }
 
   async forceCloseRoom() {
@@ -61,6 +126,7 @@ export class RoomDurableObject extends DurableObject {
     this.liveSockets.clear();
     this.signalingHub = this.createSignalingHub();
     await this.ctx.storage.deleteAll();
+    await this.deleteRoomRegistryEntry(room.roomId);
   }
 
   async createRoom(payload) {
@@ -87,6 +153,25 @@ export class RoomDurableObject extends DurableObject {
       roomId: room.roomId,
       hostToken: room.hostToken,
       stunServer: room.stunServer
+    };
+  }
+
+  async deleteRoom() {
+    const room = await this.ctx.storage.get('room');
+    if (!room) {
+      return {
+        success: false,
+        error: 'Room not found',
+        status: 404
+      };
+    }
+
+    await this.forceCloseRoom();
+
+    return {
+      success: true,
+      roomId: room.roomId,
+      deleted: true
     };
   }
 
@@ -161,7 +246,7 @@ export class RoomDurableObject extends DurableObject {
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
-    server.accept();
+    this.ctx.acceptWebSocket(server);
 
     const now = Date.now();
     let reconnecting = false;
@@ -189,54 +274,71 @@ export class RoomDurableObject extends DurableObject {
       this.signalingHub.disconnect(peer.peerId);
     }
 
-    const connection = {
-      role: peer.role,
-      peerId: peer.peerId,
-      send: (message) => {
-        server.send(JSON.stringify(message));
-      }
-    };
+    server.serializeAttachment(buildSocketAttachment(peer));
+
+    const connection = buildConnectionFromSocket(server, peer);
 
     this.liveSockets.set(peer.peerId, server);
     this.signalingHub.connect(connection, { reconnecting });
-
-    server.addEventListener('message', (event) => {
-      const rawData = typeof event.data === 'string' ? event.data : String(event.data);
-      this.signalingHub.handleMessage(peer.peerId, rawData);
-    });
-
-    const cleanup = async () => {
-      if (this.liveSockets.get(peer.peerId) === server) {
-        this.liveSockets.delete(peer.peerId);
-        this.signalingHub.disconnect(peer.peerId);
-
-        const latestRoom = await this.ctx.storage.get('room');
-        if (latestRoom) {
-          if (peer.role === 'host') {
-            markHostDisconnected(latestRoom, Date.now());
-          } else {
-            const session = findAudienceSessionByPeerId(latestRoom, peer.peerId);
-            if (session) {
-              session.lastDisconnectedAt = Date.now();
-            }
-            touchRoomActivity(latestRoom, Date.now());
-          }
-          await this.persistRoom(latestRoom);
-        }
-      }
-    };
-
-    server.addEventListener('close', () => {
-      void cleanup();
-    });
-    server.addEventListener('error', () => {
-      void cleanup();
-    });
 
     return new Response(null, {
       status: 101,
       webSocket: client
     });
+  }
+
+  async cleanupSocket(peerId, socket) {
+    if (this.liveSockets.get(peerId) !== socket) {
+      return;
+    }
+
+    this.liveSockets.delete(peerId);
+    this.signalingHub.disconnect(peerId);
+
+    const room = await this.ctx.storage.get('room');
+    if (!room) {
+      return;
+    }
+
+    if (peerId === 'host') {
+      markHostDisconnected(room, Date.now());
+    } else {
+      const session = findAudienceSessionByPeerId(room, peerId);
+      if (session) {
+        session.lastDisconnectedAt = Date.now();
+      }
+      touchRoomActivity(room, Date.now());
+    }
+
+    await this.persistRoom(room);
+  }
+
+  async webSocketMessage(socket, message) {
+    const attachment = socket.deserializeAttachment();
+    if (!attachment || typeof attachment.peerId !== 'string') {
+      return;
+    }
+
+    const rawData = typeof message === 'string' ? message : String(message);
+    this.signalingHub.handleMessage(attachment.peerId, rawData);
+  }
+
+  async webSocketClose(socket) {
+    const attachment = socket.deserializeAttachment();
+    if (!attachment || typeof attachment.peerId !== 'string') {
+      return;
+    }
+
+    await this.cleanupSocket(attachment.peerId, socket);
+  }
+
+  async webSocketError(socket) {
+    const attachment = socket.deserializeAttachment();
+    if (!attachment || typeof attachment.peerId !== 'string') {
+      return;
+    }
+
+    await this.cleanupSocket(attachment.peerId, socket);
   }
 
   async alarm() {
@@ -266,6 +368,57 @@ export class RoomDurableObject extends DurableObject {
     this.liveSockets.clear();
     this.signalingHub = this.createSignalingHub();
     await this.ctx.storage.deleteAll();
+    await this.deleteRoomRegistryEntry(room.roomId);
+  }
+}
+
+export class RoomRegistryDurableObject extends DurableObject {
+  async updateRoom(entry) {
+    if (!entry || typeof entry.roomId !== 'string' || !entry.roomId) {
+      return {
+        success: false,
+        error: 'Invalid room registry entry',
+        status: 400
+      };
+    }
+
+    await this.ctx.storage.put(buildRoomRegistryStorageKey(entry.roomId), entry);
+    return {
+      success: true,
+      roomId: entry.roomId
+    };
+  }
+
+  async deleteRoom(roomId) {
+    if (typeof roomId !== 'string' || !roomId) {
+      return {
+        success: false,
+        error: 'Room not found',
+        status: 404
+      };
+    }
+
+    await this.ctx.storage.delete(buildRoomRegistryStorageKey(roomId));
+    return {
+      success: true,
+      roomId,
+      deleted: true
+    };
+  }
+
+  async listRooms() {
+    const entries = await this.ctx.storage.list({ prefix: 'room:' });
+    const rooms = Array.from(entries.values()).sort((left, right) => {
+      if (left.createdAt !== right.createdAt) {
+        return left.createdAt - right.createdAt;
+      }
+      return left.roomId.localeCompare(right.roomId);
+    });
+
+    return {
+      success: true,
+      rooms
+    };
   }
 }
 

@@ -455,6 +455,15 @@ npm test -- --testPathPattern="integration"
 | W20 | 非法消息类型被拒绝 | 发送 `error` 消息 | ✅ PASS |
 | W21 | audience 断线时 host 收到 peer-offline | host 收到 offline 通知 | ✅ PASS |
 | W21a | host 可显式请求关闭房间 | `close-room` 触发关闭回调 | ✅ PASS |
+| W21b | hibernation 恢复后可重建 peer 路由而不重放 welcome | `restore()` 不发送欢迎消息且后续 `offer` 仍可转发 | ✅ PASS |
+
+**文件:** `worker/test/room-registry.test.js`
+
+| 编号 | 测试名称 | 预期结果 | 状态 |
+|------|----------|----------|------|
+| W21c | 房间注册表使用固定 DO 名称 | `REGISTRY_ROOM_NAME=__room_registry__` | ✅ PASS |
+| W21d | 房间注册表 key 带 `room:` 前缀 | `buildRoomRegistryStorageKey()` 返回带命名空间 key | ✅ PASS |
+| W21e | 房间注册表快照不暴露敏感信息并统计在线人数 | 不含 token/hash，且 audience/online 计数正确 | ✅ PASS |
 
 **文件:** `worker/test/worker-app.test.js`
 
@@ -474,6 +483,11 @@ npm test -- --testPathPattern="integration"
 | W30a | WebSocket 路由会解码 URL 编码后的 roomId | `my%20room` 被解码为 `my room` | ✅ PASS |
 | W31 | WebSocket 路由要求 room token | 缺少 token 返回 400 | ✅ PASS |
 | W32 | WebSocket 路由要求 websocket upgrade | 非 upgrade 请求返回 426 | ✅ PASS |
+| W33 | 列表接口转发到房间注册表 DO | 返回全部房间快照 | ✅ PASS |
+| W34 | 列表接口在启用 API token 时要求 Bearer token | 未鉴权返回 401 | ✅ PASS |
+| W35 | 删除接口转发到目标房间 DO | 删除成功返回 `deleted=true`，并解码 roomId | ✅ PASS |
+| W36 | 删除接口在启用 API token 时要求 Bearer token | 未鉴权返回 401 | ✅ PASS |
+| W37 | 房间管理路由拒绝非 DELETE 方法 | 返回 405 且 `Allow=DELETE` | ✅ PASS |
 
 ### Worker 子项目运行方式
 
@@ -495,13 +509,13 @@ npm test
 |------|------|
 | 主项目测试数 | 149 |
 | 主项目通过 | 149 |
-| Worker 测试数 | 36 |
-| Worker 通过 | 36 |
-| 总测试数 | 185 |
-| 总通过 | 185 |
+| Worker 测试数 | 45 |
+| Worker 通过 | 45 |
+| 总测试数 | 194 |
+| 总通过 | 194 |
 | 失败 | 0 |
 | 跳过 | 0 |
 
-**最后运行时间**: 2026-05-02
+**最后运行时间**: 2026-05-03
 
 **最后验证环境**: Windows / Electron 开发环境 + Cloudflare Worker 本地 `wrangler dev` 环境（本次桌面端全量 Jest 149 项通过，真实 MPV 集成测试通过）

@@ -1,0 +1,46 @@
+{
+  "name": "videoparty-signal",
+  "main": "src/index.js",
+  "compatibility_date": "2026-05-01",
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ROOMS",
+        "class_name": "RoomDurableObject"
+      },
+      {
+        "name": "ROOM_REGISTRY",
+        "class_name": "RoomRegistryDurableObject"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "RoomDurableObject"
+      ]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": [
+        "RoomRegistryDurableObject"
+      ]
+    }
+  ],
+  "workers_dev": true,
+  "preview_urls": true
+
+  // Optional: only add routes/custom domains here if Git is your
+  // single source of truth for those bindings. If you manage domains
+  // in Cloudflare Dashboard, keep this file without a routes block.
+  // "routes": [
+  //   {
+  //     "pattern": "videoparty-api.example.com",
+  //     "zone_name": "example.com",
+  //     "custom_domain": true,
+  //     "enabled": true,
+  //     "previews_enabled": false
+  //   }
+  // ]
+}

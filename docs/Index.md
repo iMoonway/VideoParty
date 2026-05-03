@@ -41,7 +41,7 @@
 - `docs/webrtc-sync-room-api.md`
   - 桌面端 WebRTC 房间客户端，负责 Worker 房间创建/加入、信令、hash 校验与 DataChannel 同步
 - `docs/webrtc-signal-worker-api.md`
-  - Cloudflare Worker + Durable Object 信令服务，负责房间创建、加入、鉴权、TTL、WebSocket 转发与房间人数限制
+  - Cloudflare Worker + Durable Object 信令服务，负责房间创建、加入、鉴权、房间列表/删除、TTL、WebSocket hibernation 与人数限制
 
 ### 测试与追踪文档
 
@@ -77,7 +77,7 @@
 - `src/host-sync-status.js`
   - 将房主状态回传逻辑与“过期 SyncServer 事件忽略”规则封装为独立模块
 - `worker/src/index.js` / `worker/src/*.js`
-  - 远端 `WebRTC` 信令子项目，使用 Cloudflare Worker + Durable Object 提供房间、token、WebSocket 与生命周期管理
+  - 远端 `WebRTC` 信令子项目，使用 Cloudflare Worker + Durable Object 提供房间、token、WebSocket hibernation、房间注册表与生命周期管理
 - `src/webrtc-ice-config.js` / `src/webrtc-test-client.js`
   - 主项目内的 `STUN-only` WebRTC 最小测试基础设施，供后续 Electron 接入前先验证握手与消息收发
 - `src/webrtc-sync-room.js`
