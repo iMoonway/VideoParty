@@ -32,9 +32,18 @@ export async function createRoomRecord(options) {
   };
 }
 
+export function isAudienceSessionConnected(session) {
+  if (!session || session.lastConnectedAt === null) {
+    return false;
+  }
+
+  return session.lastDisconnectedAt === null || session.lastConnectedAt > session.lastDisconnectedAt;
+}
+
 export function createAudienceSession(room, options = {}) {
   const maxAudience = room.maxAudience || DEFAULT_MAX_AUDIENCE;
-  if ((room.audienceSessions || []).length >= maxAudience) {
+  const connectedCount = (room.audienceSessions || []).filter(isAudienceSessionConnected).length;
+  if (connectedCount >= maxAudience) {
     throw new Error('Room audience capacity reached');
   }
 

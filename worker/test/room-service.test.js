@@ -75,7 +75,61 @@ test('createAudienceSession appends a joinable audience token', async () => {
   });
 });
 
-test('createAudienceSession rejects the 17th audience by default', async () => {
+test('createAudienceSession counts only connected sessions toward capacity', async () => {
+  const room = await createRoomRecord({
+    roomId: 'room-capacity',
+    password: '',
+    createdAt: 1,
+    hostToken: 'host-capacity',
+    maxAudience: 3
+  });
+
+  // Fill room to capacity
+  const s1 = createAudienceSession(room, { token: 't1', peerId: 'p1', createdAt: 2 });
+  const s2 = createAudienceSession(room, { token: 't2', peerId: 'p2', createdAt: 3 });
+  const s3 = createAudienceSession(room, { token: 't3', peerId: 'p3', createdAt: 4 });
+
+  assert.equal(room.audienceSessions.length, 3);
+
+  // All three are connected (lastConnectedAt set, never disconnected)
+  s1.lastConnectedAt = 100;
+  s2.lastConnectedAt = 100;
+  s3.lastConnectedAt = 100;
+
+  // Room is at capacity with all connected — should reject
+  assert.throws(() => createAudienceSession(room, { token: 't4', peerId: 'p4', createdAt: 5 }),
+    /Room audience capacity reached/);
+
+  // Disconnect two sessions
+  s1.lastDisconnectedAt = 200;
+  s2.lastDisconnectedAt = 200;
+
+  // Now only 1 of 3 is connected — should allow a new join
+  const s4 = createAudienceSession(room, { token: 't4', peerId: 'p4', createdAt: 5 });
+  assert.equal(s4.token, 't4');
+  assert.equal(room.audienceSessions.length, 4);
+});
+
+test('createAudienceSession rejects when connected sessions reach capacity', async () => {
+  const room = await createRoomRecord({
+    roomId: 'room-conn-cap',
+    password: '',
+    createdAt: 1,
+    hostToken: 'host-conn-cap',
+    maxAudience: 2
+  });
+
+  const s1 = createAudienceSession(room, { token: 't1', peerId: 'p1', createdAt: 2 });
+  const s2 = createAudienceSession(room, { token: 't2', peerId: 'p2', createdAt: 3 });
+  s1.lastConnectedAt = 100;
+  s2.lastConnectedAt = 100;
+
+  // Both connected — at capacity
+  assert.throws(() => createAudienceSession(room, { token: 't3', peerId: 'p3', createdAt: 4 }),
+    /Room audience capacity reached/);
+});
+
+test('createAudienceSession rejects the 17th connected audience by default', async () => {
   const room = await createRoomRecord({
     roomId: 'room-4',
     password: 'secret-pass',
@@ -84,11 +138,12 @@ test('createAudienceSession rejects the 17th audience by default', async () => {
   });
 
   for (let index = 0; index < 16; index += 1) {
-    createAudienceSession(room, {
+    const session = createAudienceSession(room, {
       token: `audience-token-${index}`,
       peerId: `peer-${index}`,
       createdAt: 2 + index
     });
+    session.lastConnectedAt = 100;
   }
 
   assert.throws(() => createAudienceSession(room, {

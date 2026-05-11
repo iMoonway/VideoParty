@@ -1,17 +1,11 @@
+import { isAudienceSessionConnected } from './room-service.js';
+
 export const REGISTRY_ROOM_NAME = '__room_registry__';
 
 const ROOM_STORAGE_PREFIX = 'room:';
 
 export function buildRoomRegistryStorageKey(roomId) {
   return `${ROOM_STORAGE_PREFIX}${roomId}`;
-}
-
-function isAudienceSessionConnected(session) {
-  if (!session || session.lastConnectedAt === null) {
-    return false;
-  }
-
-  return session.lastDisconnectedAt === null || session.lastConnectedAt > session.lastDisconnectedAt;
 }
 
 export function buildRoomRegistryEntry(room) {
