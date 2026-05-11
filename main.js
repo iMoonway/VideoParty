@@ -457,3 +457,41 @@ ipcMain.handle('get-playback-status', async () => {
     };
   }
 });
+
+ipcMain.handle('start-lan-sync', async (event, hostFileHash) => {
+  try {
+    if (syncServer) {
+      syncServer.destroy();
+      syncServer = null;
+    }
+
+    syncServer = new SyncServer({ port: 0, hostFileHash });
+    await new Promise((resolve) => {
+      syncServer.start(resolve);
+    });
+
+    const activeSyncServer = syncServer;
+    const reportHostStatus = createHostStatusReporter(activeSyncServer, sendSyncStatus, () => syncServer);
+
+    activeSyncServer.on('client-joined', reportHostStatus);
+    activeSyncServer.on('client-left', reportHostStatus);
+
+    startSyncBroadcast();
+
+    return { success: true, port: syncServer.port };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+});
+
+ipcMain.handle('stop-lan-sync', async () => {
+  try {
+    if (syncServer) {
+      syncServer.destroy();
+      syncServer = null;
+    }
+    return { success: true };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+});

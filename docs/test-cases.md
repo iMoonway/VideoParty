@@ -323,6 +323,13 @@
 | 79a | WebRTC 模式下连接按钮走远端 join 链路 | 调用 `joinWebRTCRoom()`，并透传房间密码与 API token | ✅ PASS |
 | 79b | WebRTC 模式下房主按钮走远端 host 链路 | 调用 `hostWebRTCRoom()`，并透传房间密码与 API token | ✅ PASS |
 | 79c | WebRTC 房间关闭时自动暂停本地播放器 | 调用 `applyPlaybackSync({ paused: true })` 并恢复按钮状态 | ✅ PASS |
+| 79d | WebRTC 模式下开启房间时调用 startLanSync（开关默认开） | 调用 `startLanSync(fileHash)` | ✅ PASS |
+| 79e | WebRTC 模式下开关关闭时不调用 startLanSync | 不调用 `startLanSync` | ✅ PASS |
+| 79f | LAN 状态事件正确渲染到局域网状态行 | `lanStatusDiv` 包含端口号和在线数 | ✅ PASS |
+| 79g | 关闭房间时清空局域网状态行 | `lanStatusDiv` 文本为空 | ✅ PASS |
+| 79h | 切换到 LAN 模式时隐藏局域网同步开关 | `lanSyncToggleGroup.hidden = true` | ✅ PASS |
+| 79i | 切换到 WebRTC 模式时显示局域网同步开关 | `lanSyncToggleGroup.hidden = false` | ✅ PASS |
+| 79j | 开启房间后开关禁用，关闭房间后恢复 | `disabled` 状态正确切换 | ✅ PASS |
 
 ---
 
@@ -510,15 +517,15 @@ npm test
 
 | 指标 | 数量 |
 |------|------|
-| 主项目测试数 | 153 |
-| 主项目通过 | 145 |
-| Worker 测试数 | 45 |
-| Worker 通过 | 45 |
-| 总测试数 | 198 |
-| 总通过 | 190 |
+| 主项目测试数 | 160 |
+| 主项目通过 | 152 |
+| Worker 测试数 | 47 |
+| Worker 通过 | 47 |
+| 总测试数 | 207 |
+| 总通过 | 199 |
 | 失败 | 0 |
 | 跳过 | 8 |
 
-**最后运行时间**: 2026-05-03
+**最后运行时间**: 2026-05-11
 
-**最后验证环境**: Windows / Electron 开发环境 + Cloudflare Worker 本地 `wrangler dev` 环境（本次桌面端全量 Jest 149 项通过，真实 MPV 集成测试通过）
+**最后验证环境**: Windows / Electron 开发环境 + Cloudflare Worker 本地 `wrangler dev` 环境（本次桌面端全量 Jest 152 项通过，真实 MPV 集成测试通过）

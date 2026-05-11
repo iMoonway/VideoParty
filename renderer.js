@@ -18,6 +18,9 @@ const syncStatusDiv = document.getElementById('syncStatus');
 const playbackNotificationDiv = document.getElementById('playbackNotification');
 const playbackTitleDiv = document.getElementById('playbackTitle');
 const playbackProgressDiv = document.getElementById('playbackProgress');
+const lanSyncToggleGroup = document.getElementById('lanSyncToggleGroup');
+const lanSyncToggle = document.getElementById('lanSyncToggle');
+const lanStatusDiv = document.getElementById('lanStatus');
 
 const PLAYBACK_STATUS_REFRESH_INTERVAL = 3000;
 const WEBRTC_SYNC_BROADCAST_INTERVAL = 1000;
@@ -27,6 +30,7 @@ let webrtcSyncTimer = null;
 let currentMode = 'lan';
 let isHosting = false;
 let isJoined = false;
+let lanSyncPort = null;
 
 function pausePlaybackSilently() {
   if (!isJoined || !hasElectronAPIMethod('applyPlaybackSync')) {
@@ -83,8 +87,12 @@ if (hasElectronAPIMethod('onWebRTCEvent')) {
       stopWebRTCSyncBroadcast();
       stopPlaybackStatusPolling();
       clearPlaybackStatus();
+      clearLanStatus();
       renderSyncStatus({ role: 'none' });
       showStatus(event.message || 'WebRTC 房间连接已断开', 'info');
+      if (lanSyncToggle) {
+        lanSyncToggle.disabled = false;
+      }
       resetButtonStates();
       return;
     }
@@ -94,8 +102,12 @@ if (hasElectronAPIMethod('onWebRTCEvent')) {
       stopWebRTCSyncBroadcast();
       stopPlaybackStatusPolling();
       clearPlaybackStatus();
+      clearLanStatus();
       renderSyncStatus({ role: 'none' });
       showStatus(event.message || '连接恢复失败，可重新加入房间', 'info');
+      if (lanSyncToggle) {
+        lanSyncToggle.disabled = false;
+      }
       resetButtonStates();
       return;
     }
@@ -165,6 +177,25 @@ function clearPlaybackStatus() {
   playbackNotificationDiv.classList.remove('disconnected');
   playbackTitleDiv.textContent = '影片: 未连接 MPV';
   playbackProgressDiv.textContent = '进度: --:-- / --:--';
+}
+
+function renderLanStatus(status) {
+  if (!lanStatusDiv) return;
+
+  if (status && typeof status.lanPort === 'number') {
+    lanStatusDiv.classList.add('active');
+    lanStatusDiv.classList.add('host');
+    lanStatusDiv.textContent = `局域网监听端口: ${status.lanClients != null ? status.lanPort + ' | 局域网在线: ' + status.lanClients : status.lanPort}`;
+  } else {
+    lanStatusDiv.classList.remove('active');
+    lanStatusDiv.classList.remove('host');
+    lanStatusDiv.textContent = '';
+  }
+}
+
+function clearLanStatus() {
+  lanSyncPort = null;
+  renderLanStatus(null);
 }
 
 function stopPlaybackStatusPolling() {
@@ -272,6 +303,10 @@ function validateIPv4(ip) {
 function handleSyncStatusEvent(status, showNoneMessage) {
   renderSyncStatus(status);
 
+  if (status && typeof status.lanPort === 'number') {
+    renderLanStatus(status);
+  }
+
   if (status && status.role === 'none' && showNoneMessage && status.message) {
     showStatus(status.message, 'info');
   }
@@ -281,6 +316,7 @@ function handleSyncStatusEvent(status, showNoneMessage) {
     stopWebRTCSyncBroadcast();
     stopPlaybackStatusPolling();
     clearPlaybackStatus();
+    clearLanStatus();
     closeWebRTCRoomSilently();
     resetButtonStates();
   }
@@ -302,6 +338,9 @@ function updateConnectionModeUI() {
     if (roomIdGroup) {
       roomIdGroup.hidden = true;
     }
+    if (lanSyncToggleGroup) {
+      lanSyncToggleGroup.hidden = true;
+    }
     return;
   }
 
@@ -314,6 +353,9 @@ function updateConnectionModeUI() {
   }
   if (roomIdGroup) {
     roomIdGroup.hidden = false;
+  }
+  if (lanSyncToggleGroup) {
+    lanSyncToggleGroup.hidden = false;
   }
 }
 
@@ -515,9 +557,14 @@ hostPlayButton.addEventListener('click', async () => {
         return;
       }
 
+      if (lanSyncToggle) {
+        lanSyncToggle.disabled = false;
+      }
+
       stopPlaybackStatusPolling();
       stopWebRTCSyncBroadcast();
       clearPlaybackStatus();
+      clearLanStatus();
       showStatus(result.message || '房间已关闭', 'info');
       resetButtonStates();
     } catch (error) {
@@ -582,6 +629,19 @@ hostPlayButton.addEventListener('click', async () => {
       showStatus(`${playbackResult.message || '播放成功'} | WebRTC 房间已开启，房间号: ${rtcResult.roomId}`, 'success');
       startPlaybackStatusPolling();
       startWebRTCSyncBroadcast();
+
+      if (lanSyncToggle && lanSyncToggle.checked && hasElectronAPIMethod('startLanSync')) {
+        const lanResult = await window.electronAPI.startLanSync(hashResult.fileHash);
+        if (lanResult.success) {
+          lanSyncPort = lanResult.port;
+          renderLanStatus({ lanPort: lanResult.port, lanClients: 0 });
+        }
+      }
+
+      if (lanSyncToggle) {
+        lanSyncToggle.disabled = true;
+      }
+
       setButtonStates('连接并播放', '关闭房间', false, false);
       return;
     }

@@ -1,9 +1,9 @@
 # VideoParty Plan
 
 ## Current Status
-**日期**: 2026-05-03  
-**阶段**: 第三阶段 - WebRTC 远端同步接入（开发中）  
-**测试**: 主项目 153 条测试（145 通过，8 跳过） + Worker 子项目 45 条测试（45 通过），总计 198 条测试（190 通过，8 跳过）；最新一次验证环境为 Windows / 本地 Electron + 本地信令 Worker，真实 MPV 集成、局域网联机与主项目 WebRTC 单元链路验证已通过
+**日期**: 2026-05-11
+**阶段**: 第三阶段 - WebRTC 远端同步接入（已完成局域网监听集成）
+**测试**: 主项目 160 条测试（152 通过，8 跳过） + Worker 子项目 47 条测试（47 通过），总计 207 条测试（199 通过，8 跳过）；最新一次验证环境为 Windows / 本地 Electron + 本地信令 Worker，真实 MPV 集成、局域网联机与主项目 WebRTC 单元链路验证已通过
 
 ## 已完成功能
 
@@ -60,6 +60,9 @@
 - [x] Durable Object WebSocket hibernation 接入，降低空闲信令房间的持续计费
 - [x] Worker 房间管理 API：列出现存房间、按 roomId 删除房间（`VIDEO_PARTY_API_TOKEN` 鉴权）
 - [x] WebRTC host / audience 信令断开后自动复用原 token 重连，避免重新占用 audience 配额
+- [x] WebRTC 模式下房主可同时开启局域网 SyncServer 监听，局域网观众通过 WebSocket 直连同步（不占用 Worker audience 配额）
+- [x] WebRTC 模式局域网同步开关（默认开，房主按钮旁，建房后禁用）
+- [x] 双行状态显示：WebRTC 房间信息 + 局域网监听端口/在线数
 - [x] audience 重连窗口耗尽时仅提示重新加入，不误报房间已关闭
 
 ## 待完成功能

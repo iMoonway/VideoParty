@@ -75,12 +75,21 @@
           <button id="hostPlay" class="btn-accent">开启房间并播放</button>
         </div>
 
+        <div id="lanSyncToggleGroup" class="lan-sync-toggle" hidden>
+          <label class="toggle-label">
+            <input type="checkbox" id="lanSyncToggle" checked>
+            <span class="toggle-slider"></span>
+            <span class="toggle-text">启用局域网同步监听</span>
+          </label>
+        </div>
+
         <div id="playbackNotification" class="playback-notification">
           <div id="playbackTitle" class="playback-title">影片: 未连接 MPV</div>
           <div id="playbackProgress" class="playback-progress">进度: --:-- / --:--</div>
         </div>
 
         <div id="syncStatus" class="sync-status"></div>
+        <div id="lanStatus" class="sync-status lan-status"></div>
 
         <div id="status" class="status"></div>
       </div>

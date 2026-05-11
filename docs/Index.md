@@ -101,6 +101,7 @@
   - 房主链路：`sync-server` + `host-sync-status` + `mpv-client`（广播 timePos/paused/duration）
   - 观众链路：`sync-client` -> `mpv-client`（应用 seek/pause）
   - WebRTC 链路：`renderer.js` -> `preload.js` -> `webrtc-sync-room` + `main.js`（播放状态轮询 / 应用同步）
+  - WebRTC+LAN 链路：`renderer.js` -> `preload.js` -> `main.js`（`start-lan-sync` 启动局域网 SyncServer，复用 `startSyncBroadcast` 广播）
 
 ### 时序概览
 

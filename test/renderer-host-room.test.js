@@ -40,6 +40,7 @@ class MockElement {
     this.hidden = false;
     this.className = '';
     this.placeholder = '';
+    this.checked = false;
     this.classList = new MockClassList();
     this.listeners = new Map();
   }
@@ -80,7 +81,10 @@ function createDom() {
     syncStatus: new MockElement(),
     playbackNotification: new MockElement(),
     playbackTitle: new MockElement('影片: 未连接 MPV'),
-    playbackProgress: new MockElement('进度: --:-- / --:--')
+    playbackProgress: new MockElement('进度: --:-- / --:--'),
+    lanSyncToggleGroup: new MockElement(),
+    lanSyncToggle: (() => { const el = new MockElement(); el.checked = true; return el; })(),
+    lanStatus: new MockElement()
   };
 }
 
@@ -117,6 +121,8 @@ describe('renderer host room button behavior', () => {
       applyPlaybackSync: jest.fn().mockResolvedValue({ success: true }),
       stopSync: jest.fn(),
       closeRoom: jest.fn(),
+      startLanSync: jest.fn(),
+      stopLanSync: jest.fn(),
       onMainLog: jest.fn(),
       onWebRTCEvent: jest.fn((callback) => {
         webrtcEventListener = callback;
@@ -383,5 +389,102 @@ describe('renderer host room button behavior', () => {
 
     expect(legacyDom.modeWebRTC.classList.classes.has('active')).toBe(true);
     expect(legacyDom.modeLAN.classList.classes.has('active')).toBe(false);
+  });
+
+  test('WebRTC 模式下开启房间时应调用 startLanSync（开关默认开）', async () => {
+    dom.mpvPath.value = 'C:/mpv';
+    dom.videoPath.value = 'C:/video.mp4';
+    dom.syncAddress.value = '127.0.0.1:8787';
+    dom.roomId.value = 'room-123';
+
+    electronAPI.calculateFileHash.mockResolvedValue({ success: true, fileHash: 'video-hash' });
+    electronAPI.startPlayback.mockResolvedValue({ success: true, title: 'Movie A', message: '播放成功: Movie A' });
+    electronAPI.hostWebRTCRoom.mockResolvedValue({ success: true, roomId: 'room-123' });
+    electronAPI.startLanSync.mockResolvedValue({ success: true, port: 54321 });
+
+    await dom.modeWebRTC.click();
+    await dom.hostPlay.click();
+
+    expect(electronAPI.startLanSync).toHaveBeenCalledWith('video-hash');
+    expect(dom.hostPlay.textContent).toBe('关闭房间');
+  });
+
+  test('WebRTC 模式下开关关闭时不调用 startLanSync', async () => {
+    dom.mpvPath.value = 'C:/mpv';
+    dom.videoPath.value = 'C:/video.mp4';
+    dom.syncAddress.value = '127.0.0.1:8787';
+    dom.roomId.value = 'room-123';
+    dom.lanSyncToggle.checked = false;
+
+    electronAPI.calculateFileHash.mockResolvedValue({ success: true, fileHash: 'video-hash' });
+    electronAPI.startPlayback.mockResolvedValue({ success: true, title: 'Movie A', message: '播放成功: Movie A' });
+    electronAPI.hostWebRTCRoom.mockResolvedValue({ success: true, roomId: 'room-123' });
+
+    await dom.modeWebRTC.click();
+    await dom.hostPlay.click();
+
+    expect(electronAPI.startLanSync).not.toHaveBeenCalled();
+    expect(dom.hostPlay.textContent).toBe('关闭房间');
+  });
+
+  test('LAN 状态事件应正确渲染到局域网状态行', () => {
+    syncStatusListener({ role: 'host', lanPort: 54321, lanClients: 2 });
+
+    expect(dom.lanStatus.textContent).toContain('54321');
+    expect(dom.lanStatus.textContent).toContain('2');
+  });
+
+  test('关闭房间时应清空局域网状态行', async () => {
+    dom.mpvPath.value = 'C:/mpv';
+    dom.videoPath.value = 'C:/video.mp4';
+
+    electronAPI.hostRoom.mockResolvedValue({ success: true, message: '房间已开启' });
+    electronAPI.closeRoom.mockResolvedValue({ success: true, message: '房间已关闭' });
+
+    await dom.hostPlay.click();
+    syncStatusListener({ role: 'host', lanPort: 54321, lanClients: 1 });
+    expect(dom.lanStatus.textContent).toContain('54321');
+
+    await dom.hostPlay.click();
+
+    expect(dom.lanStatus.textContent).toBe('');
+  });
+
+  test('切换到 LAN 模式时应隐藏局域网同步开关', async () => {
+    await dom.modeWebRTC.click();
+    expect(dom.lanSyncToggleGroup.hidden).toBe(false);
+
+    await dom.modeLAN.click();
+    expect(dom.lanSyncToggleGroup.hidden).toBe(true);
+  });
+
+  test('切换到 WebRTC 模式时应显示局域网同步开关', async () => {
+    dom.lanSyncToggleGroup.hidden = true;
+
+    await dom.modeWebRTC.click();
+
+    expect(dom.lanSyncToggleGroup.hidden).toBe(false);
+  });
+
+  test('开启房间后开关应禁用，关闭房间后恢复', async () => {
+    dom.mpvPath.value = 'C:/mpv';
+    dom.videoPath.value = 'C:/video.mp4';
+    dom.syncAddress.value = '127.0.0.1:8787';
+    dom.roomId.value = 'room-123';
+
+    electronAPI.calculateFileHash.mockResolvedValue({ success: true, fileHash: 'hash' });
+    electronAPI.startPlayback.mockResolvedValue({ success: true, title: 'Movie', message: '播放成功' });
+    electronAPI.hostWebRTCRoom.mockResolvedValue({ success: true, roomId: 'room-123' });
+    electronAPI.startLanSync.mockResolvedValue({ success: true, port: 54321 });
+    electronAPI.closeRoom.mockResolvedValue({ success: true, message: '房间已关闭' });
+
+    await dom.modeWebRTC.click();
+    await dom.hostPlay.click();
+
+    expect(dom.lanSyncToggle.disabled).toBe(true);
+
+    await dom.hostPlay.click();
+
+    expect(dom.lanSyncToggle.disabled).toBe(false);
   });
 });

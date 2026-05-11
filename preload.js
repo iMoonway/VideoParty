@@ -74,6 +74,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     resetWebRTCRoom();
     return { success: true };
   },
+  startLanSync: (hostFileHash) => ipcRenderer.invoke('start-lan-sync', hostFileHash),
+  stopLanSync: () => ipcRenderer.invoke('stop-lan-sync'),
   onMainLog: (callback) => ipcRenderer.on('main-log', (event, type, message) => callback(type, message)),
   onSyncStatus: (callback) => ipcRenderer.on('sync-status', (event, status) => callback(status)),
   onWebRTCEvent: (callback) => {
