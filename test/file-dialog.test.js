@@ -2,7 +2,8 @@ const path = require('path');
 const {
   buildVideoFileDialogOptions,
   buildMPVDirectoryDialogOptions,
-  extractSelectedPath
+  extractSelectedPath,
+  resolveDialogDirectory
 } = require('../src/file-dialog');
 
 describe('FileDialog', () => {
@@ -26,6 +27,84 @@ describe('FileDialog', () => {
       expect(options.title).toContain('MPV');
       expect(options.filters[0].extensions).toContain('exe');
       expect(options.filters[0].extensions).toContain('com');
+    });
+  });
+
+  // Electron 43 起，dialog 方法未传 defaultPath 时会固定打开 Downloads，
+  // 且操作系统不再记忆上次目录。因此需要由应用自己维护「上次目录」。
+  describe('defaultPath 透传', () => {
+    const moviesDir = path.join('D:', 'movies');
+
+    test('未提供 defaultPath 时不包含该字段（视频文件对话框）', () => {
+      expect(buildVideoFileDialogOptions()).not.toHaveProperty('defaultPath');
+      expect(buildVideoFileDialogOptions({})).not.toHaveProperty('defaultPath');
+    });
+
+    test('提供 defaultPath 时透传（视频文件对话框）', () => {
+      expect(buildVideoFileDialogOptions({ defaultPath: moviesDir }).defaultPath).toBe(moviesDir);
+    });
+
+    test('空白或非字符串 defaultPath 被忽略（视频文件对话框）', () => {
+      expect(buildVideoFileDialogOptions({ defaultPath: '   ' })).not.toHaveProperty('defaultPath');
+      expect(buildVideoFileDialogOptions({ defaultPath: 42 })).not.toHaveProperty('defaultPath');
+      expect(buildVideoFileDialogOptions({ defaultPath: null })).not.toHaveProperty('defaultPath');
+    });
+
+    test('未提供 defaultPath 时不包含该字段（MPV 路径对话框）', () => {
+      expect(buildMPVDirectoryDialogOptions()).not.toHaveProperty('defaultPath');
+      expect(buildMPVDirectoryDialogOptions({})).not.toHaveProperty('defaultPath');
+    });
+
+    test('提供 defaultPath 时透传（MPV 路径对话框）', () => {
+      expect(buildMPVDirectoryDialogOptions({ defaultPath: moviesDir }).defaultPath).toBe(moviesDir);
+    });
+
+    test('空白或非字符串 defaultPath 被忽略（MPV 路径对话框）', () => {
+      expect(buildMPVDirectoryDialogOptions({ defaultPath: '   ' })).not.toHaveProperty('defaultPath');
+      expect(buildMPVDirectoryDialogOptions({ defaultPath: {} })).not.toHaveProperty('defaultPath');
+    });
+  });
+
+  describe('resolveDialogDirectory', () => {
+    const statAsFile = () => ({ isDirectory: () => false });
+    const statAsDirectory = () => ({ isDirectory: () => true });
+    const statThrows = () => {
+      throw new Error('ENOENT');
+    };
+
+    test('选中文件时返回其所在目录', () => {
+      const selectedFile = path.join('D:', 'movies', 'movie.mp4');
+
+      const directory = resolveDialogDirectory(selectedFile, { stat: statAsFile });
+
+      expect(directory).toBe(path.join('D:', 'movies'));
+    });
+
+    test('选中目录时返回目录本身，而不是其上级目录', () => {
+      const selectedDirectory = path.join('D:', 'mpv.net');
+
+      const directory = resolveDialogDirectory(selectedDirectory, { stat: statAsDirectory });
+
+      expect(directory).toBe(selectedDirectory);
+    });
+
+    test('路径不存在时回退为按文件处理', () => {
+      const selectedPath = path.join('D:', 'missing', 'movie.mp4');
+
+      const directory = resolveDialogDirectory(selectedPath, { stat: statThrows });
+
+      expect(directory).toBe(path.join('D:', 'missing'));
+    });
+
+    test('输入非法时返回 null', () => {
+      expect(resolveDialogDirectory(null, { stat: statAsFile })).toBeNull();
+      expect(resolveDialogDirectory('', { stat: statAsFile })).toBeNull();
+      expect(resolveDialogDirectory('   ', { stat: statAsFile })).toBeNull();
+      expect(resolveDialogDirectory(42, { stat: statAsFile })).toBeNull();
+    });
+
+    test('无法推导出目录时返回 null', () => {
+      expect(resolveDialogDirectory('movie.mp4', { stat: statAsFile })).toBeNull();
     });
   });
 

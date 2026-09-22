@@ -34,6 +34,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getPlaybackStatus: () => ipcRenderer.invoke('get-playback-status'),
   selectVideoFile: () => ipcRenderer.invoke('select-video-file'),
   selectMPVDirectory: () => ipcRenderer.invoke('select-mpv-directory'),
+  getConfig: () => ipcRenderer.invoke('get-config'),
+  saveConfig: (patch) => ipcRenderer.invoke('save-config', patch),
   calculateFileHash: (videoPath) => ipcRenderer.invoke('calculate-file-hash', videoPath),
   applyPlaybackSync: (syncState) => ipcRenderer.invoke('apply-playback-sync', syncState),
   hostRoom: (mpvPath, videoPath) => ipcRenderer.invoke('host-room', mpvPath, videoPath),

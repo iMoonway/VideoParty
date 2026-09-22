@@ -663,7 +663,44 @@ hostPlayButton.addEventListener('click', async () => {
   }
 });
 
+/**
+ * 启动时恢复已保存的配置。
+ *
+ * 只做回填与提示，不负责写入——配置写入统一由主进程（main.js）负责，
+ * 这样持久化只有一个入口，渲染层不需要知道何时该存。
+ */
+async function restoreSavedConfig() {
+  if (!hasElectronAPIMethod('getConfig')) {
+    return;
+  }
+
+  let result;
+  try {
+    result = await window.electronAPI.getConfig();
+  } catch (error) {
+    return;
+  }
+
+  if (!result || result.success !== true || !result.config) {
+    return;
+  }
+
+  const savedMpvPath = result.config.mpvPath;
+  if (typeof savedMpvPath !== 'string' || savedMpvPath.trim().length === 0) {
+    return;
+  }
+
+  if (!mpvPathInput.value.trim()) {
+    mpvPathInput.value = savedMpvPath;
+  }
+
+  if (result.mpvPathValid === false) {
+    showStatus(`已保存的 MPV 路径无效，请重新选择: ${savedMpvPath}`, 'error');
+  }
+}
+
 updateConnectionModeUI();
+restoreSavedConfig();
 
 window.addEventListener('beforeunload', () => {
   stopPlaybackStatusPolling();

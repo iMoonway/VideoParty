@@ -149,6 +149,32 @@
 
 ---
 
+### 测试组: defaultPath 透传（视频文件对话框）
+
+| 编号 | 用例 | 预期结果 | 结果 |
+|---|---|---|---|
+| 36a | 未提供 defaultPath 时不包含该字段 | 无 defaultPath 键 | ✅ PASS |
+| 36b | 提供 defaultPath 时透传 | 返回传入值 | ✅ PASS |
+| 36c | 空白或非字符串 defaultPath 被忽略 | 无 defaultPath 键 | ✅ PASS |
+
+### 测试组: defaultPath 透传（MPV 路径对话框）
+
+| 编号 | 用例 | 预期结果 | 结果 |
+|---|---|---|---|
+| 37a | 未提供 defaultPath 时不包含该字段 | 无 defaultPath 键 | ✅ PASS |
+| 37b | 提供 defaultPath 时透传 | 返回传入值 | ✅ PASS |
+| 37c | 空白或非字符串 defaultPath 被忽略 | 无 defaultPath 键 | ✅ PASS |
+
+### 测试组: resolveDialogDirectory
+
+| 编号 | 用例 | 预期结果 | 结果 |
+|---|---|---|---|
+| 38a | 选中文件时返回其所在目录 | 返回父目录 | ✅ PASS |
+| 38b | 选中目录时返回目录本身而非上级 | 返回该目录 | ✅ PASS |
+| 38c | 路径不存在时回退为按文件处理 | 返回父目录 | ✅ PASS |
+| 38d | 输入非法时返回 null | 返回 null | ✅ PASS |
+| 38e | 无法推导出目录时返回 null | 返回 null | ✅ PASS |
+
 ## 应用图标模块测试
 
 **文件:** `test/app-icon.test.js`
@@ -335,6 +361,23 @@
 
 ---
 
+## 渲染层配置恢复测试
+
+**文件:** `test/renderer-app-config.test.js`
+
+### 测试组: 启动时恢复已保存配置
+
+| 编号 | 用例 | 预期结果 | 结果 |
+|---|---|---|---|
+| 91h | 已保存的 mpvPath 被回填到输入框 | 输入框值为保存值 | ✅ PASS |
+| 91i | 不覆盖用户在配置返回前已输入的内容 | 保留用户输入 | ✅ PASS |
+| 91j | 保存的路径失效时回填并提示重新选择 | 状态栏含「无效」与路径 | ✅ PASS |
+| 91k | 保存的路径有效时不提示 | 状态栏为空 | ✅ PASS |
+| 91l | 配置中没有 mpvPath 时输入框保持为空 | 输入框与状态栏均为空 | ✅ PASS |
+| 91m | getConfig 返回失败时不影响页面 | 输入框与状态栏均为空 | ✅ PASS |
+| 91n | getConfig 抛异常时静默处理 | 不抛错且不提示 | ✅ PASS |
+| 91o | preload 未提供 getConfig 时页面仍正常加载 | 不抛错且不提示 | ✅ PASS |
+
 ## WebRTC 本地测试模块
 
 **文件:** `test/webrtc-ice-config.test.js`
@@ -385,6 +428,62 @@
 | 93 | 房间关闭后旧 client-left 事件不访问失效 syncServer | 不抛异常且不发送状态 | ✅ PASS |
 
 ---
+
+## 应用配置持久化模块测试
+
+**文件:** `test/app-config.test.js`
+
+### 测试组: 配置项白名单
+
+| 编号 | 用例 | 预期结果 | 结果 |
+|---|---|---|---|
+| 92 | 白名单包含 mpvPath 与上次目录 | 含 mpvPath/lastVideoDir/lastMpvDir | ✅ PASS |
+| 93 | 默认配置文件名为 config.json | 返回 config.json | ✅ PASS |
+
+### 测试组: filePath
+
+| 编号 | 用例 | 预期结果 | 结果 |
+|---|---|---|---|
+| 94 | 默认指向 baseDir 下的 config.json | 路径拼接正确 | ✅ PASS |
+| 95 | 支持自定义文件名 | 使用传入文件名 | ✅ PASS |
+
+### 测试组: 读取
+
+| 编号 | 用例 | 预期结果 | 结果 |
+|---|---|---|---|
+| 96 | 配置文件不存在时返回空配置 | 返回 {} | ✅ PASS |
+| 97 | 配置文件不存在时 get 返回 undefined | 返回 undefined | ✅ PASS |
+| 98 | 能读回已存在于文件中的值 | 返回文件中的值 | ✅ PASS |
+| 99 | JSON 损坏时回退为空配置且不抛异常 | 返回 {} | ✅ PASS |
+| 100 | JSON 顶层不是对象时回退为空配置 | 数组等均返回 {} | ✅ PASS |
+| 101 | 顶层为 null 时回退为空配置 | 返回 {} | ✅ PASS |
+| 102 | 容忍 UTF-8 BOM | 正常解析出值 | ✅ PASS |
+| 103 | 过滤白名单之外的键 | 仅保留白名单键 | ✅ PASS |
+| 104 | 过滤非字符串值 | 全部丢弃 | ✅ PASS |
+| 105 | 过滤空白字符串值 | 全部丢弃 | ✅ PASS |
+| 106 | 返回的配置是副本 | 外部修改不影响后续读取 | ✅ PASS |
+
+### 测试组: 写入
+
+| 编号 | 用例 | 预期结果 | 结果 |
+|---|---|---|---|
+| 107 | 写入后可立即读回 | get 返回新值 | ✅ PASS |
+| 108 | set 返回净化后的完整配置 | 返回合并结果 | ✅ PASS |
+| 109 | set 为合并语义，不丢失已有键 | 旧键保留 | ✅ PASS |
+| 110 | set 会更新已存在的键 | 新值覆盖旧值 | ✅ PASS |
+| 111 | 白名单之外的键不会被写入文件 | 文件中仅白名单键 | ✅ PASS |
+| 112 | 非字符串值不会被写入文件 | 文件为 {} | ✅ PASS |
+| 113 | 空白值等价于未设置 | 该键被清除 | ✅ PASS |
+| 114 | baseDir 不存在时自动创建 | 目录与文件均生成 | ✅ PASS |
+| 115 | 写入结束后不残留临时文件 | 目录内仅 config.json | ✅ PASS |
+| 116 | 可从损坏的配置文件中恢复并写出合法 JSON | 写出合法 JSON | ✅ PASS |
+| 117 | 写入失败时抛出错误 | 抛出异常 | ✅ PASS |
+
+### 测试组: 重启持久化
+
+| 编号 | 用例 | 预期结果 | 结果 |
+|---|---|---|---|
+| 118 | 新实例能读回上一次写入的值 | 三个键均一致 | ✅ PASS |
 
 ## 测试环境配置模块测试
 
@@ -519,13 +618,13 @@ npm test
 
 | 指标 | 数量 |
 |------|------|
-| 主项目测试数 | 162 |
-| 主项目通过 | 162 |
+| 主项目测试数 | 208 |
+| 主项目通过 | 208 |
 | 主项目失败 | 0 |
 | Worker 测试数 | 47 |
 | Worker 通过 | 47 |
-| 总测试数 | 209 |
-| 总通过 | 209 |
+| 总测试数 | 255 |
+| 总通过 | 255 |
 | 失败 | 0 |
 | 跳过 | 0 |
 
@@ -558,7 +657,7 @@ Jest 跑在纯 Node 环境中，**从不加载 Electron**。因此下面这些�
 ### 运行方式
 
 ```bash
-npm run verify:runtime                    # 运行全部 4 项
+npm run verify:runtime                    # 运行全部 5 项
 node test/manual/run-all.js api            # 只运行指定项
 node test/manual/run-all.js api,playback   # 运行多项
 ```
@@ -566,7 +665,7 @@ node test/manual/run-all.js api,playback   # 运行多项
 运行器会自动：
 
 1. 优先启动 `dist/win-unpacked/VideoParty.exe`（打包态），否则回退到开发态 Electron；
-2. 为局域网验证额外启动第二个实例（独立 `--user-data-dir`，避免 Chromium 配置目录锁冲突）；
+2. 为两个实例都使用独立 `--user-data-dir`：避免验证过程写脏用户真实配置，同时避免两个实例争抢同一个 Chromium 配置目录；
 3. 依次执行验证项、汇总结果、终止所有实例与残留 `mpvnet` 进程。
 
 ### 验证项
@@ -574,6 +673,7 @@ node test/manual/run-all.js api,playback   # 运行多项
 | 名称 | 脚本 | 验证内容 | 依赖 |
 |---|---|---|---|
 | `api` | `check-api.js` | `window.electronAPI` 19 个方法是否全部注入、`getPlaybackStatus` / `applyPlaybackSync` IPC 往返、Windows 标题栏覆盖层（实测 `env(titlebar-area-height)` 应等于 `window-chrome.js` 中配置的 40px）、渲染层零错误 | 无 |
+| `config` | `check-config.js` | `get-config` / `save-config` IPC 往返、配置是否落到 `<userData>/config.json` 且能被独立 `app-config` 实例读回、页面 reload 后 `#mpvPath` 是否回填、保存的路径失效时是否给出「请重新选择」提示 | 无（userData 由 run-all 隔离提供） |
 | `chromium-net` | `check-chromium-net.js` | 真实 Chromium 实现下的 `WebSocket` 收发回环、`fetch` POST + JSON 解析、两个 `RTCPeerConnection` 在本地 loopback 完成 offer/answer 协商并使 `videoparty-sync` DataChannel 打开、真实收发一条 sync 消息 | 无（自建本地 WS / HTTP 探针服务） |
 | `playback` | `check-playback.js` | 点击「连接并播放」→ spawn `mpvnet.exe` → 命名管道 IPC → 读到真实标题与时长并刷新到渲染层 | `.env` |
 | `lan-sync` | `check-lan-sync.js` | 房主开房（动态端口）→ 观众按 `ip:port` 加入 → SHA-256 校验放行 → `在线: 1` 状态回传 | `.env` + 双实例 |

@@ -15,7 +15,9 @@
 - `docs/playback-sync-api.md`
   - 负责观众端收到同步消息后的时间戳补偿与漂移阈值判定
 - `docs/file-dialog-api.md`
-  - 负责文件和 MPV 路径选择框配置
+  - 负责文件和 MPV 路径选择框配置，含 `defaultPath` 透传与「上次目录」推导
+- `docs/app-config-api.md`
+  - 负责应用配置（MPV 路径、上次目录）在 `userData/config.json` 下的持久化与读写接口
 - `docs/app-icon-api.md`
   - 负责 Windows 运行时窗口图标与图标路径测试约束
 - `docs/window-chrome-api.md`
@@ -76,6 +78,8 @@
   - 本地文件 hash 计算，供局域网连接握手校验
 - `src/host-sync-status.js`
   - 将房主状态回传逻辑与“过期 SyncServer 事件忽略”规则封装为独立模块
+- `src/app-config.js`
+  - 应用配置持久化（键白名单、原子写、损坏回退），由 `main.js` 注入 `app.getPath('userData')`，不依赖 Electron
 - `worker/src/index.js` / `worker/src/*.js`
   - 远端 `WebRTC` 信令子项目，使用 Cloudflare Worker + Durable Object 提供房间、token、WebSocket hibernation、房间注册表与生命周期管理
 - `src/webrtc-ice-config.js` / `src/webrtc-test-client.js`

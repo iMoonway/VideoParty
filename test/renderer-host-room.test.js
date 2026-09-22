@@ -1,92 +1,4 @@
-class MockClassList {
-  constructor() {
-    this.classes = new Set();
-  }
-
-  add(...classNames) {
-    classNames.forEach((className) => this.classes.add(className));
-  }
-
-  remove(...classNames) {
-    classNames.forEach((className) => this.classes.delete(className));
-  }
-
-  toggle(className, force) {
-    if (force === true) {
-      this.classes.add(className);
-      return true;
-    }
-
-    if (force === false) {
-      this.classes.delete(className);
-      return false;
-    }
-
-    if (this.classes.has(className)) {
-      this.classes.delete(className);
-      return false;
-    }
-
-    this.classes.add(className);
-    return true;
-  }
-}
-
-class MockElement {
-  constructor(initialText = '') {
-    this.value = '';
-    this.textContent = initialText;
-    this.disabled = false;
-    this.hidden = false;
-    this.className = '';
-    this.placeholder = '';
-    this.checked = false;
-    this.classList = new MockClassList();
-    this.listeners = new Map();
-  }
-
-  addEventListener(eventName, callback) {
-    if (!this.listeners.has(eventName)) {
-      this.listeners.set(eventName, []);
-    }
-    this.listeners.get(eventName).push(callback);
-  }
-
-  async click() {
-    const callbacks = this.listeners.get('click') || [];
-    for (const callback of callbacks) {
-      await callback();
-    }
-  }
-}
-
-function createDom() {
-  return {
-    videoPath: new MockElement(),
-    mpvPath: new MockElement(),
-    syncAddress: new MockElement(),
-    authToken: new MockElement(),
-    roomId: new MockElement(),
-    roomPassword: new MockElement(),
-    chooseVideoPath: new MockElement('浏览...'),
-    chooseMPVPath: new MockElement('浏览...'),
-    startPlay: new MockElement('连接并播放'),
-    hostPlay: new MockElement('开启房间并播放'),
-    modeLAN: new MockElement('局域网连接'),
-    modeWebRTC: new MockElement('WebRTC 连接'),
-    syncAddressLabel: new MockElement('连接 IP 地址（局域网模式下可选，观众填房主 IP）'),
-    authTokenGroup: new MockElement(),
-    roomIdGroup: new MockElement(),
-    status: new MockElement(),
-    syncStatus: new MockElement(),
-    playbackNotification: new MockElement(),
-    playbackTitle: new MockElement('影片: 未连接 MPV'),
-    playbackProgress: new MockElement('进度: --:-- / --:--'),
-    lanSyncToggleGroup: new MockElement(),
-    lanSyncToggle: (() => { const el = new MockElement(); el.checked = true; return el; })(),
-    lanStatus: new MockElement()
-  };
-}
+const { createDom, setupRenderer, teardownRenderer } = require('./helpers/renderer-harness');
 
 describe('renderer host room button behavior', () => {
   let dom;
@@ -95,62 +7,11 @@ describe('renderer host room button behavior', () => {
   let webrtcEventListener;
 
   beforeEach(() => {
-    jest.resetModules();
-
-    dom = createDom();
-
-    electronAPI = {
-      startPlayback: jest.fn(),
-      getPlaybackStatus: jest.fn().mockResolvedValue({
-        success: true,
-        status: {
-          connected: true,
-          displayTitle: 'Mock Video',
-          progressText: '进度: 00:01 / 00:10 (10%)'
-        }
-      }),
-      selectVideoFile: jest.fn(),
-      selectMPVDirectory: jest.fn(),
-      calculateFileHash: jest.fn(),
-      hostRoom: jest.fn(),
-      hostWebRTCRoom: jest.fn(),
-      joinRoom: jest.fn(),
-      joinWebRTCRoom: jest.fn(),
-      sendWebRTCSync: jest.fn(),
-      closeWebRTCRoom: jest.fn(),
-      applyPlaybackSync: jest.fn().mockResolvedValue({ success: true }),
-      stopSync: jest.fn(),
-      closeRoom: jest.fn(),
-      startLanSync: jest.fn(),
-      stopLanSync: jest.fn(),
-      onMainLog: jest.fn(),
-      onWebRTCEvent: jest.fn((callback) => {
-        webrtcEventListener = callback;
-      }),
-      onSyncStatus: jest.fn((callback) => {
-        syncStatusListener = callback;
-      })
-    };
-
-    global.document = {
-      getElementById: jest.fn((id) => dom[id])
-    };
-
-    global.window = {
-      electronAPI,
-      addEventListener: jest.fn()
-    };
-
-    jest.spyOn(global, 'setInterval').mockImplementation(() => 1);
-    jest.spyOn(global, 'clearInterval').mockImplementation(() => {});
-
-    require('../renderer');
+    ({ dom, electronAPI, syncStatusListener, webrtcEventListener } = setupRenderer());
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
-    delete global.document;
-    delete global.window;
+    teardownRenderer();
   });
 
   test('第二次点击"关闭房间"时应关闭房间而不是再次开启 MPV', async () => {

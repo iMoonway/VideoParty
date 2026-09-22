@@ -6,8 +6,10 @@ const { fetchPlaybackStatus } = require('./src/playback-status');
 const {
   buildVideoFileDialogOptions,
   buildMPVDirectoryDialogOptions,
-  extractSelectedPath
+  extractSelectedPath,
+  resolveDialogDirectory
 } = require('./src/file-dialog');
+const { createAppConfig } = require('./src/app-config');
 const SyncServer = require('./src/sync-server');
 const SyncClient = require('./src/sync-client');
 const { calculateFileHash } = require('./src/file-hash');
@@ -25,6 +27,30 @@ let syncServer = null;
 let syncClient = null;
 let mainWindow = null;
 let isMPVClosingByRequest = false;
+let appConfig = null;
+
+/**
+ * 应用配置实例（惰性创建）。
+ *
+ * 目录取自 `app.getPath('userData')`（Windows 下即 %APPDATA%\VideoParty），
+ * 而非硬编码 APPDATA，以便同时兼容 macOS / Linux 与便携版。
+ */
+function getAppConfig() {
+  if (!appConfig) {
+    appConfig = createAppConfig({ baseDir: app.getPath('userData') });
+  }
+  return appConfig;
+}
+
+/** 写入配置；失败只记日志，不影响播放主流程 */
+function persistConfig(patch) {
+  try {
+    return getAppConfig().set(patch);
+  } catch (error) {
+    console.error('[AppConfig] 写入配置失败:', error.message);
+    return null;
+  }
+}
 
 async function cleanupMPV() {
   if (mpvClient) {
@@ -225,15 +251,49 @@ async function launchMPV(mpvPath, videoPath) {
   }
 
   const title = await mpvClient.getMediaTitle();
+
+  // 启动成功才回写路径，以覆盖「手动输入路径」的场景
+  persistConfig({ mpvPath });
+
   return { success: true, title };
 }
 
+ipcMain.handle('get-config', async () => {
+  try {
+    const config = getAppConfig().getAll();
+    return {
+      success: true,
+      config,
+      // 供渲染层判断是否需要提示「保存的路径已失效，请重新选择」
+      mpvPathValid: config.mpvPath ? MPVLauncher.validatePath(config.mpvPath) : null
+    };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+});
+
+ipcMain.handle('save-config', async (event, patch) => {
+  try {
+    return { success: true, config: getAppConfig().set(patch || {}) };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+});
+
 ipcMain.handle('select-video-file', async (event) => {
   try {
-    const result = await showOpenDialogForEvent(event, buildVideoFileDialogOptions());
+    const result = await showOpenDialogForEvent(event, buildVideoFileDialogOptions({
+      defaultPath: getAppConfig().get('lastVideoDir')
+    }));
+    const selectedPath = extractSelectedPath(result);
+
+    if (selectedPath) {
+      persistConfig({ lastVideoDir: resolveDialogDirectory(selectedPath) });
+    }
+
     return {
       canceled: result.canceled,
-      path: extractSelectedPath(result)
+      path: selectedPath
     };
   } catch (error) {
     return { canceled: true, path: null, error: error.message };
@@ -242,10 +302,21 @@ ipcMain.handle('select-video-file', async (event) => {
 
 ipcMain.handle('select-mpv-directory', async (event) => {
   try {
-    const result = await showOpenDialogForEvent(event, buildMPVDirectoryDialogOptions());
+    const result = await showOpenDialogForEvent(event, buildMPVDirectoryDialogOptions({
+      defaultPath: getAppConfig().get('lastMpvDir')
+    }));
+    const selectedPath = extractSelectedPath(result);
+
+    if (selectedPath) {
+      persistConfig({
+        mpvPath: selectedPath,
+        lastMpvDir: resolveDialogDirectory(selectedPath)
+      });
+    }
+
     return {
       canceled: result.canceled,
-      path: extractSelectedPath(result)
+      path: selectedPath
     };
   } catch (error) {
     return { canceled: true, path: null, error: error.message };
