@@ -1,0 +1,8 @@
+# 仓库内统一存 LF；检出格式交给各平台的 core.autocrlf 决定。
+# 这样 Windows git（autocrlf=true，工作区 CRLF）与 WSL / Linux git（无 autocrlf，工作区 LF）
+# 对同一工作区的状态判断一致，不会出现「一边干净、一边显示几十个文件已修改」。
+* text=auto
+
+# 二进制资源不做任何换行转换
+*.png binary
+*.ico binary
