@@ -25,6 +25,8 @@
 | 10a | 使用 --keep-open=yes 参数 | args 包含 --keep-open=yes | ✅ PASS |
 | 10b | 使用 --keep-open-pause=yes 参数 | args 包含 --keep-open-pause=yes | ✅ PASS |
 | 10c | 使用 --auto-load-folder=no 参数 | args 包含 --auto-load-folder=no | ✅ PASS |
+| 10h | 使用 --autocreate-playlist=no 参数以真正禁用目录自动加载 | args 包含 --autocreate-playlist=no | ✅ PASS |
+| 10i | 禁用目录自动加载时两个参数同时保留（新旧 mpv.net 兼容） | args 同时含两个参数 | ✅ PASS |
 | 10g | 使用 --process-instance=multi 参数 | args 包含 --process-instance=multi | ✅ PASS |
 | 10d | 目录同时存在 com/exe 时优先 exe | command 为 mpvnet.exe | ✅ PASS |
 | 10e | 传入 com 路径且同目录有 exe 时优先 exe | command 为 mpvnet.exe | ✅ PASS |
@@ -517,15 +519,91 @@ npm test
 
 | 指标 | 数量 |
 |------|------|
-| 主项目测试数 | 160 |
-| 主项目通过 | 152 |
+| 主项目测试数 | 162 |
+| 主项目通过 | 162 |
+| 主项目失败 | 0 |
 | Worker 测试数 | 47 |
 | Worker 通过 | 47 |
-| 总测试数 | 207 |
-| 总通过 | 199 |
+| 总测试数 | 209 |
+| 总通过 | 209 |
 | 失败 | 0 |
-| 跳过 | 8 |
+| 跳过 | 0 |
 
-**最后运行时间**: 2026-05-11
+**最后运行时间**: 2026-09-22
 
-**最后验证环境**: Windows / Electron 开发环境 + Cloudflare Worker 本地 `wrangler dev` 环境（本次桌面端全量 Jest 152 项通过，真实 MPV 集成测试通过）
+**最后验证环境**: Windows 10.0.26200 / Node 24.13.1 / Electron 44.4.3 + electron-builder 26.15.3
+
+### 结果口径说明
+
+早先记录的「主项目 152 通过 / 8 跳过」是在 **WSL 环境**下产生的：`.env` 内的 `D:\...` 路径无法被 WSL 下的 `fs.existsSync` 识别，相关集成测试会被 `shouldRunIntegration` 自动跳过。在 Windows 环境执行时这些集成测试会真实运行。两个数字描述的是**同一套测试在两种环境下的表现**，测试集本身未变。
+
+> 因此若只在 WSL 中运行 `npm test`，涉及真实 MPV 的集成测试不会被执行。
+
+---
+
+## 运行时验证工具（CDP）
+
+Jest 跑在纯 Node 环境中，**从不加载 Electron**。因此下面这些问题不会被 `npm test` 发现：
+
+| 盲区 | 具体风险 |
+|---|---|
+| Electron API 层 | `BrowserWindow` 选项失效、`titleBarOverlay`（WCO）不生效、`ipcMain` / `ipcRenderer` 通道名不匹配 |
+| preload / contextBridge | `window.electronAPI` 未注入或方法缺失，导致按钮全部失效 |
+| asar 打包 | `require('ws')`、`require('./src/webrtc-sync-room')` 在 `app.asar` 内解析失败 |
+| **Chromium 原语** | `src/webrtc-sync-room.js` 依赖 `globalThis.WebSocket` / `fetch` / `RTCPeerConnection`，而单元测试通过 `webSocketFactory` / `peerConnectionFactory` **注入假对象绕过了它们** —— Chromium 版本升级对这三者的任何破坏都无法被 Jest 捕获 |
+| 真实链路 | spawn `mpvnet.exe` + 命名管道 IPC、局域网房主/观众握手与 hash 校验 |
+
+为此提供 `test/manual/` 下的运行时验证工具，通过 CDP 驱动**真实应用实例**（优先使用打包产物）完成验证。
+
+### 运行方式
+
+```bash
+npm run verify:runtime                    # 运行全部 4 项
+node test/manual/run-all.js api            # 只运行指定项
+node test/manual/run-all.js api,playback   # 运行多项
+```
+
+运行器会自动：
+
+1. 优先启动 `dist/win-unpacked/VideoParty.exe`（打包态），否则回退到开发态 Electron；
+2. 为局域网验证额外启动第二个实例（独立 `--user-data-dir`，避免 Chromium 配置目录锁冲突）；
+3. 依次执行验证项、汇总结果、终止所有实例与残留 `mpvnet` 进程。
+
+### 验证项
+
+| 名称 | 脚本 | 验证内容 | 依赖 |
+|---|---|---|---|
+| `api` | `check-api.js` | `window.electronAPI` 19 个方法是否全部注入、`getPlaybackStatus` / `applyPlaybackSync` IPC 往返、Windows 标题栏覆盖层（实测 `env(titlebar-area-height)` 应等于 `window-chrome.js` 中配置的 40px）、渲染层零错误 | 无 |
+| `chromium-net` | `check-chromium-net.js` | 真实 Chromium 实现下的 `WebSocket` 收发回环、`fetch` POST + JSON 解析、两个 `RTCPeerConnection` 在本地 loopback 完成 offer/answer 协商并使 `videoparty-sync` DataChannel 打开、真实收发一条 sync 消息 | 无（自建本地 WS / HTTP 探针服务） |
+| `playback` | `check-playback.js` | 点击「连接并播放」→ spawn `mpvnet.exe` → 命名管道 IPC → 读到真实标题与时长并刷新到渲染层 | `.env` |
+| `lan-sync` | `check-lan-sync.js` | 房主开房（动态端口）→ 观众按 `ip:port` 加入 → SHA-256 校验放行 → `在线: 1` 状态回传 | `.env` + 双实例 |
+
+未配置 `.env` 时，`playback` 与 `lan-sync` 会返回 `SKIPPED` 而非失败。
+
+### 独立运行单个验证项
+
+需自行先启动应用实例并指定 CDP 端口：
+
+```bash
+# 启动应用（以打包产物为例）
+dist/win-unpacked/VideoParty.exe --remote-debugging-port=9222
+
+# 运行单项
+node test/manual/check-api.js 9222
+node test/manual/check-chromium-net.js 9222
+node test/manual/check-playback.js 9222
+
+# 局域网验证需两个实例
+dist/win-unpacked/VideoParty.exe --remote-debugging-port=9222
+dist/win-unpacked/VideoParty.exe --remote-debugging-port=9224 --user-data-dir=%TEMP%\vp-audience
+node test/manual/check-lan-sync.js 9222 9224
+```
+
+### 与 Jest 的分工
+
+| 层 | 工具 | 覆盖范围 |
+|---|---|---|
+| 业务逻辑 | `npm test`（Jest，纯 Node） | 模块级单元测试、接口契约、真实 MPV 集成测试 |
+| 运行时与打包 | `npm run verify:runtime`（CDP，真实 Electron） | Electron API 面、preload、IPC、asar 解析、Chromium 原语、真实端到端链路 |
+
+> 注意：`test/manual/**` 不会被 Jest 收集（`testMatch` 仅匹配 `**/test/**/*.test.js`），因此不影响 `npm test` 的用例数。

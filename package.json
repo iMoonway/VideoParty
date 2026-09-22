@@ -7,6 +7,7 @@
   "scripts": {
     "start": "electron .",
     "test": "jest",
+    "verify:runtime": "node test/manual/run-all.js",
     "pack": "electron-builder --dir",
     "dist": "electron-builder",
     "dist:win": "electron-builder --win nsis portable",
@@ -22,8 +23,8 @@
   "author": "VideoParty",
   "license": "MIT",
   "devDependencies": {
-    "electron": "^28.3.3",
-    "electron-builder": "^24.13.3",
+    "electron": "^44.4.3",
+    "electron-builder": "^26.15.3",
     "jest": "^29.7.0"
   },
   "jest": {
@@ -42,7 +43,6 @@
     "appId": "com.videoparty.app",
     "productName": "VideoParty",
     "asar": true,
-    "electronDist": "node_modules/electron/dist",
     "directories": {
       "output": "dist"
     },
