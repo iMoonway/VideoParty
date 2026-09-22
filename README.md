@@ -101,7 +101,13 @@ WebRTC 远端同步需要部署 Cloudflare Worker 作为信令服务。
 ### 方式一：通过 Release 部署包
 
 1. 在 [GitHub Releases](https://github.com/iMoonway/VideoParty/releases) 下载 `worker.zip`
-2. 解压后在目录内执行：
+2. 解压，并把示例配置改成 wrangler 实际读取的文件名：
+
+```bash
+cp wrangler.example.jsonc wrangler.jsonc
+```
+
+3. 然后在目录内执行：
 
 ```bash
 npm install
