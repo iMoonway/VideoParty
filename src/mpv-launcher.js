@@ -173,7 +173,15 @@ class MPVLauncher {
       '--pause=yes',
       '--keep-open=yes',
       '--keep-open-pause=yes',
+      // 关闭「打开单个文件时自动把整个父目录载入播放列表」的行为。
+      // 两个参数都保留，以兼容不同版本的 mpv.net：
+      //   - --auto-load-folder=no 是 mpv.net 专有选项，只从 mpvnet.conf / GUI 读取，
+      //     命令行传入实际无效（且已被 mpv.net 标记废弃），保留仅为向后兼容。
+      //   - --autocreate-playlist=no 是 mpv 核心选项，命令行有效，是真正生效的那个。
+      //     mpv 核心默认值为 no，但 mpv.net 将其默认值改为 filter；若不显式关闭，
+      //     打开位于多影片目录中的文件会把同目录媒体文件全部载入播放列表。
       '--auto-load-folder=no',
+      '--autocreate-playlist=no',
       ipcServer
     ];
 

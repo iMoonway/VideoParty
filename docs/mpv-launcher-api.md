@@ -70,7 +70,7 @@
 - 默认附加 `--pause=yes`，播放器启动后保持暂停
 - 通过本应用传入 `videoPath` 时，媒体加载后同样保持暂停
 - 默认附加 `--keep-open=yes` 与 `--keep-open-pause=yes`，播放结束后保持暂停状态
-- 默认附加 `--auto-load-folder=no`，避免自动加载同目录其他视频形成隐式播放列表
+- 默认同时附加 `--auto-load-folder=no` 与 `--autocreate-playlist=no`，避免自动加载同目录其他视频形成隐式播放列表
 - 启动程序优先选择 `mpvnet.exe`（即使目录内也存在 `mpvnet.com`），以便后续可可靠关闭进程
 
 **异常:** 如果路径无效或启动失败，抛出 Error

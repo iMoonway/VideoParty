@@ -125,6 +125,27 @@ describe('MPVLauncher', () => {
       expect(cmd.args).toContain('--auto-load-folder=no');
     });
 
+    // 背景：`--auto-load-folder` 是 mpv.net 专有选项，只从 mpvnet.conf / GUI 读取，
+    // 命令行传入无效（且已被 mpv.net 标记废弃）。实测：仅传该参数时，
+    // 打开含 286 个文件的目录依然会载入 150 项播放列表（与不传任何参数等价）。
+    // 真正生效的是 mpv 核心选项 --autocreate-playlist=no。
+    test('应该使用 --autocreate-playlist=no 参数以真正禁用目录自动加载', () => {
+      const mpvDirPath = path.join('mock-tools', 'mpv');
+
+      const cmd = MPVLauncher.buildMPVCommand(mpvDirPath);
+
+      expect(cmd.args).toContain('--autocreate-playlist=no');
+    });
+
+    test('禁用目录自动加载时应同时保留两个参数（新旧 mpv.net 兼容）', () => {
+      const mpvDirPath = path.join('mock-tools', 'mpv');
+
+      const cmd = MPVLauncher.buildMPVCommand(mpvDirPath);
+
+      expect(cmd.args).toContain('--auto-load-folder=no');
+      expect(cmd.args).toContain('--autocreate-playlist=no');
+    });
+
     test('应该使用 --process-instance=multi 参数以强制创建独立 mpv.net 进程', () => {
       const mpvDirPath = path.join('mock-tools', 'mpv');
 
