@@ -26,10 +26,10 @@ test('buildRoomRegistryEntry strips secrets and computes live counters', () => {
     lastActivityAt: 4000,
     expiresAt: 5000,
     closedAt: null,
-    stunServer: {
+    stunServers: [{
       host: 'stun.cloudflare.com',
       port: 3478
-    },
+    }],
     maxAudience: 8,
     audienceSessions: [
       {
@@ -61,10 +61,10 @@ test('buildRoomRegistryEntry strips secrets and computes live counters', () => {
     lastActivityAt: 4000,
     expiresAt: 5000,
     closedAt: null,
-    stunServer: {
+    stunServers: [{
       host: 'stun.cloudflare.com',
       port: 3478
-    },
+    }],
     maxAudience: 8,
     audienceCount: 2,
     connectedAudienceCount: 1,

@@ -23,7 +23,7 @@
 - `worker/src/room-lifecycle.js`
   - 房间状态机、TTL 与过期判断
 - `worker/src/stun-config.js`
-  - 自定义 / 默认 `STUN` 配置规范化
+  - 默认 `STUN` 服务器列表与配置规范化
 
 ## HTTP 接口
 
@@ -43,10 +43,9 @@
 {
   "roomId": "my-room",
   "password": "secret-pass",
-  "stunServer": {
-    "host": "stun.cloudflare.com",
-    "port": 3478
-  }
+  "stunServers": [
+    { "host": "stun.miwifi.com", "port": 3478 }
+  ]
 }
 ```
 
@@ -57,10 +56,12 @@
   "success": true,
   "roomId": "be1a336bfda6",
   "hostToken": "6067e46d911d4388ab5f6636c84c95ff",
-  "stunServer": {
-    "host": "stun.cloudflare.com",
-    "port": 3478
-  }
+  "stunServers": [
+    { "host": "stun.miwifi.com", "port": 3478 },
+    { "host": "stun.chat.bilibili.com", "port": 3478 },
+    { "host": "stun.cloudflare.com", "port": 3478 },
+    { "host": "stun.l.google.com", "port": 19302 }
+  ]
 }
 ```
 
@@ -71,7 +72,7 @@
 - `roomId` 可选；传入非空字符串时优先使用该值作为房间号，否则由 Worker 生成 12 位默认房间号
 - `roomId` 在 join / WebSocket URL 中会按 URL 编码传输，Worker 侧会先解码再定位目标房间
 - `hostToken` 仅发给房主，用于后续 WebSocket 建连
-- 未传 `stunServer` 时默认使用 `stun.cloudflare.com:3478`
+- `stunServers` 为数组；未传或全部条目非法时使用内置默认列表，默认 4 台：`stun.miwifi.com:3478`、`stun.chat.bilibili.com:3478`、`stun.cloudflare.com:3478`、`stun.l.google.com:19302`
 
 ### `POST /api/rooms/:roomId/join`
 
@@ -100,10 +101,12 @@
   "role": "audience",
   "peerId": "a16b8bc9394a",
   "peerToken": "54ede52da42042e291fe128043d23301",
-  "stunServer": {
-    "host": "stun.cloudflare.com",
-    "port": 3478
-  }
+  "stunServers": [
+    { "host": "stun.miwifi.com", "port": 3478 },
+    { "host": "stun.chat.bilibili.com", "port": 3478 },
+    { "host": "stun.cloudflare.com", "port": 3478 },
+    { "host": "stun.l.google.com", "port": 19302 }
+  ]
 }
 ```
 
@@ -145,10 +148,12 @@
       "lastActivityAt": 1714543260000,
       "expiresAt": 1714557600000,
       "closedAt": null,
-      "stunServer": {
-        "host": "stun.cloudflare.com",
-        "port": 3478
-      },
+      "stunServers": [
+        { "host": "stun.miwifi.com", "port": 3478 },
+        { "host": "stun.chat.bilibili.com", "port": 3478 },
+        { "host": "stun.cloudflare.com", "port": 3478 },
+        { "host": "stun.l.google.com", "port": 19302 }
+      ],
       "maxAudience": 8,
       "audienceCount": 2,
       "connectedAudienceCount": 1,

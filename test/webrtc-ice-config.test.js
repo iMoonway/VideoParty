@@ -64,5 +64,57 @@ describe('WebRTC ICE config', () => {
         }
       ]);
     });
+
+    test('接受数组并为每台服务器生成一条 iceServers', () => {
+      expect(buildWebRTCIceServers([
+        { host: 'stun.miwifi.com', port: 3478 },
+        { host: 'stun.chat.bilibili.com', port: 3478 },
+        { host: 'stun.l.google.com', port: 19302 }
+      ])).toEqual([
+        { urls: ['stun:stun.miwifi.com:3478'] },
+        { urls: ['stun:stun.chat.bilibili.com:3478'] },
+        { urls: ['stun:stun.l.google.com:19302'] }
+      ]);
+    });
+
+    test('数组中的重复服务器只保留一条', () => {
+      expect(buildWebRTCIceServers([
+        { host: 'stun.miwifi.com', port: 3478 },
+        { host: 'stun.miwifi.com', port: 3478 }
+      ])).toEqual([
+        { urls: ['stun:stun.miwifi.com:3478'] }
+      ]);
+    });
+
+    test('数组中的非法条目被跳过且不影响其它条目', () => {
+      expect(buildWebRTCIceServers([
+        null,
+        '',
+        { host: '   ', port: 3478 },
+        { host: 'stun.bad.com', port: 70000 },
+        { host: 'stun.good.com', port: 3478 }
+      ])).toEqual([
+        { urls: ['stun:stun.good.com:3478'] }
+      ]);
+    });
+
+    test('数组为空或全部非法时回退到内置默认服务器', () => {
+      expect(buildWebRTCIceServers([])).toEqual([
+        { urls: ['stun:stun.cloudflare.com:3478'] }
+      ]);
+      expect(buildWebRTCIceServers([null, { host: '  ' }])).toEqual([
+        { urls: ['stun:stun.cloudflare.com:3478'] }
+      ]);
+    });
+
+    test('接受 stun url 字符串形式的条目', () => {
+      expect(buildWebRTCIceServers([
+        'stun:stun.a.com:9999',
+        'stun.b.com'
+      ])).toEqual([
+        { urls: ['stun:stun.a.com:9999'] },
+        { urls: ['stun:stun.b.com:3478'] }
+      ]);
+    });
   });
 });

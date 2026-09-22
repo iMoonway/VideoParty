@@ -117,7 +117,7 @@ export function createWorkerApp(options = {}) {
         const result = await stub.createRoom({
           roomId,
           password: body.password,
-          stunServer: body.stunServer
+          stunServers: body.stunServers !== undefined ? body.stunServers : body.stunServer
         });
 
         return jsonResponse(result, result.success === false ? (result.status || 400) : 201);

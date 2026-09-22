@@ -249,8 +249,61 @@ describe('WebRTCSyncRoom', () => {
     await expect(hostPromise).resolves.toEqual({
       roomId: 'custom-room',
       role: 'host',
-      stunServer: { host: 'stun.cloudflare.com', port: 3478 }
+      stunServers: [{ host: 'stun.cloudflare.com', port: 3478 }]
     });
+  });
+
+  test('Worker 下发的 STUN 服务器列表应全部传给 RTCPeerConnection', async () => {
+    const peerConnectionFactory = new MockPeerConnectionFactory();
+    const fetchImpl = jest.fn(async (url) => {
+      if (url === 'http://127.0.0.1:8787/api/rooms') {
+        return createJsonResponse({
+          success: true,
+          roomId: 'room-stun',
+          hostToken: 'host-token',
+          stunServers: [
+            { host: 'stun.miwifi.com', port: 3478 },
+            { host: 'stun.chat.bilibili.com', port: 3478 }
+          ]
+        }, 201);
+      }
+
+      throw new Error(`Unexpected fetch URL: ${url}`);
+    });
+
+    let socket = null;
+    const room = createWebRTCSyncRoom({
+      fetchImpl,
+      webSocketFactory: (url) => {
+        socket = new MockWebSocket(url);
+        return socket;
+      },
+      peerConnectionFactory: peerConnectionFactory.create
+    });
+
+    const hostPromise = room.host({
+      serverUrl: '127.0.0.1:8787',
+      localFileHash: 'same-hash'
+    });
+    await flushAsync();
+
+    socket.open();
+    socket.emitMessage({ type: 'welcome', role: 'host', peerId: 'host', peers: ['peer-stun'] });
+
+    await expect(hostPromise).resolves.toEqual({
+      roomId: 'room-stun',
+      role: 'host',
+      stunServers: [
+        { host: 'stun.miwifi.com', port: 3478 },
+        { host: 'stun.chat.bilibili.com', port: 3478 }
+      ]
+    });
+
+    expect(peerConnectionFactory.instances).toHaveLength(1);
+    expect(peerConnectionFactory.instances[0].config.iceServers).toEqual([
+      { urls: ['stun:stun.miwifi.com:3478'] },
+      { urls: ['stun:stun.chat.bilibili.com:3478'] }
+    ]);
   });
 
   test('房主与观众应通过信令完成握手、hash 校验并收发 sync 消息', async () => {
@@ -348,7 +401,7 @@ describe('WebRTCSyncRoom', () => {
     await expect(hostPromise).resolves.toEqual({
       roomId: 'room-123',
       role: 'host',
-      stunServer: { host: 'stun.cloudflare.com', port: 3478 }
+      stunServers: [{ host: 'stun.cloudflare.com', port: 3478 }]
     });
 
     const joinPromise = audienceRoom.join({
@@ -370,7 +423,7 @@ describe('WebRTCSyncRoom', () => {
       roomId: 'room-123',
       role: 'audience',
       peerId: 'peer-1',
-      stunServer: { host: 'stun.cloudflare.com', port: 3478 }
+      stunServers: [{ host: 'stun.cloudflare.com', port: 3478 }]
     });
 
     await hostRoom.broadcastSync({ type: 'sync', timePos: 12, paused: true, duration: 42, ts: 1 });

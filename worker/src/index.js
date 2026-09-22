@@ -142,7 +142,7 @@ export class RoomDurableObject extends DurableObject {
     const room = await createRoomRecord({
       roomId: payload.roomId,
       password: payload.password,
-      stunServer: payload.stunServer,
+      stunServers: payload.stunServers,
       createdAt: Date.now()
     });
 
@@ -152,7 +152,7 @@ export class RoomDurableObject extends DurableObject {
       success: true,
       roomId: room.roomId,
       hostToken: room.hostToken,
-      stunServer: room.stunServer
+      stunServers: room.stunServers
     };
   }
 
@@ -218,7 +218,7 @@ export class RoomDurableObject extends DurableObject {
       role: 'audience',
       peerId: session.peerId,
       peerToken: session.token,
-      stunServer: room.stunServer
+      stunServers: room.stunServers
     };
   }
 

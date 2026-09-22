@@ -46,12 +46,12 @@
   - 可选 `password`：房间密码；空字符串视为无密码
   - 可选 `apiToken`：信令服务 Bearer token；空字符串视为不携带
   - 创建房间并连接 host 信令
-  - 成功返回：`{ roomId, role: "host", stunServer }`
+  - 成功返回：`{ roomId, role: "host", stunServers }`
 - `join({ serverUrl, roomId, localFileHash, password, apiToken })`
   - 加入房间并等待 DataChannel 建立、hash 校验通过
   - 可选 `password`：房间密码；空字符串视为无密码
   - 可选 `apiToken`：信令服务 Bearer token；空字符串视为不携带
-  - 成功返回：`{ roomId, role: "audience", peerId, stunServer }`
+  - 成功返回：`{ roomId, role: "audience", peerId, stunServers }`
   - 失败时若 hash 不一致，抛出：`影片文件不一致，无法加入房间`
 - `broadcastSync(message)`
   - 仅 host 可调用
@@ -157,5 +157,6 @@
 ## 当前约束
 
 - 当前仍使用 `STUN-only` 策略，不下发 `TURN`
+- `stunServers` 为 Worker 下发的服务器数组（默誤 4 台）；客户端只使用下发值，不在本地追加内置服务器
 - 当前未实现 Worker 显式销毁房间接口，关闭 host 后由连接关闭与生命周期规则回收
 - 当前 `WebRTC` 房间在 UI 中支持可选房间密码和可选 `API token`，留空即按无密码 / 无鉴权访问

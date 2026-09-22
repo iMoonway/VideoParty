@@ -392,6 +392,11 @@
 | 85 | 非法 port 被拒绝 | 抛出 STUN port 非法错误 | ✅ PASS |
 | 86 | `buildWebRTCIceServers()` 默认只返回 Cloudflare STUN | 不包含 TURN | ✅ PASS |
 | 87 | `buildWebRTCIceServers()` 支持自定义 STUN | urls=stun:custom-host:port | ✅ PASS |
+| 87a | 接受数组并为每台服务器生成一条 iceServers | urls 与输入一一对应 | ✅ PASS |
+| 87b | 数组中的重复服务器只保留一条 | 按 URL 去重 | ✅ PASS |
+| 87c | 数组中的非法条目被跳过且不影响其它条目 | 仅保留合法条目 | ✅ PASS |
+| 87d | 数组为空或全部非法时回退到内置默认服务器 | 返回默认 STUN | ✅ PASS |
+| 87e | 接受 `stun:` 字符串形式的条目 | urls 正确解析 | ✅ PASS |
 
 **文件:** `test/webrtc-test-client.test.js`
 
@@ -415,6 +420,7 @@
 | 91e | 观众信令断开后自动重连并复用原 `peerToken` | 不重新 `join`，重连后仍可收到 host 的 `sync` | ✅ PASS |
 | 91f | 房主信令断开后自动重连并保留原房间 | host 重连后重新协商，audience 继续收到 `sync` | ✅ PASS |
 | 91g | 观众重连窗口耗尽时发出 `reconnect-failed` | 不误报 `room-closed`，提示可重新加入房间 | ✅ PASS |
+| 91h | Worker 下发的 STUN 服务器列表全部传给 RTCPeerConnection | `iceServers` 含全部下发条目 | ✅ PASS |
 
 ---
 
@@ -533,13 +539,18 @@ npm test -- --testPathPattern="integration"
 | W2 | 接受自定义 STUN host/port | 返回规范化后的自定义配置 | ✅ PASS |
 | W3 | 拒绝非法 STUN host | 抛出 host 非法错误 | ✅ PASS |
 | W4 | 拒绝非法 STUN port | 抛出 port 非法错误 | ✅ PASS |
+| W4a | 未传列表时回退到默认列表 | 等于 DEFAULT_STUN_SERVERS | ✅ PASS |
+| W4b | 列表保持顺序并规范化 port | port 字符串转为数字、缺省为 3478 | ✅ PASS |
+| W4c | 单个对象被包装成数组 | 返回单元素数组 | ✅ PASS |
+| W4d | 接受 `stun:` 字符串条目 | host / port 正确解析 | ✅ PASS |
+| W4e | 非法条目被跳过而非抛错 | 仅保留合法条目 | ✅ PASS |
 
 **文件:** `worker/test/room-service.test.js`
 
 | 编号 | 测试名称 | 预期结果 | 状态 |
 |------|----------|----------|------|
-| W5 | 创建房间记录时保存 hash 与 STUN 配置 | password 以 hash 保存，STUN 配置正确 | ✅ PASS |
-| W6 | 创建房间记录时默认使用 Cloudflare STUN | 返回默认 STUN 配置 | ✅ PASS |
+| W5 | 创建房间记录时保存 hash 与 STUN 列表 | password 以 hash 保存，STUN 列表正确 | ✅ PASS |
+| W6 | 创建房间记录时默认使用内置 STUN 服务器列表 | 返回默认 STUN 列表 | ✅ PASS |
 | W7 | 创建 audience 会话后可通过 token 找回 peer | token -> peerId 映射正确 | ✅ PASS |
 | W8 | 默认第 17 个 audience 被拒绝 | 抛出 `Room audience capacity reached` | ✅ PASS |
 

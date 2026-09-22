@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import {
   DEFAULT_STUN_HOST,
   DEFAULT_STUN_PORT,
-  normalizeStunServerInput
+  DEFAULT_STUN_SERVERS,
+  normalizeStunServerInput,
+  normalizeStunServerList
 } from '../src/stun-config.js';
 
 test('normalizeStunServerInput uses Cloudflare by default', () => {
@@ -30,4 +32,45 @@ test('normalizeStunServerInput rejects invalid host', () => {
 
 test('normalizeStunServerInput rejects invalid port', () => {
   assert.throws(() => normalizeStunServerInput({ host: 'stun.example.com', port: 70000 }), /STUN server port is invalid/);
+});
+
+test('normalizeStunServerList falls back to the default list', () => {
+  assert.deepEqual(normalizeStunServerList(), DEFAULT_STUN_SERVERS);
+  assert.deepEqual(normalizeStunServerList(null), DEFAULT_STUN_SERVERS);
+  assert.deepEqual(normalizeStunServerList([]), DEFAULT_STUN_SERVERS);
+});
+
+test('normalizeStunServerList keeps array order and normalizes ports', () => {
+  assert.deepEqual(normalizeStunServerList([
+    { host: 'stun.a.com', port: '3478' },
+    { host: 'stun.b.com' }
+  ]), [
+    { host: 'stun.a.com', port: 3478 },
+    { host: 'stun.b.com', port: 3478 }
+  ]);
+});
+
+test('normalizeStunServerList wraps a single server into an array', () => {
+  assert.deepEqual(normalizeStunServerList({ host: 'stun.c.com', port: 1234 }), [
+    { host: 'stun.c.com', port: 1234 }
+  ]);
+});
+
+test('normalizeStunServerList accepts stun url strings', () => {
+  assert.deepEqual(normalizeStunServerList(['stun:stun.d.com:9999', 'stun.e.com']), [
+    { host: 'stun.d.com', port: 9999 },
+    { host: 'stun.e.com', port: 3478 }
+  ]);
+});
+
+test('normalizeStunServerList skips invalid entries instead of throwing', () => {
+  assert.deepEqual(normalizeStunServerList([
+    null,
+    '',
+    { host: '   ' },
+    { host: 'stun.bad.com', port: 70000 },
+    { host: 'stun.g.com', port: 3478 }
+  ]), [
+    { host: 'stun.g.com', port: 3478 }
+  ]);
 });

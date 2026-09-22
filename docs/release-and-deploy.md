@@ -22,10 +22,10 @@ npm install
 
 - `NSIS` 安装包
   - 适合普通用户安装
-  - 产物示例：`VideoParty-Setup-0.1.0.exe`
+  - 产物示例：`VideoParty-Setup-0.2.0.exe`
 - `Portable` 单文件包
   - 适合免安装直接分发
-  - 产物示例：`VideoParty-Portable-0.1.0.exe`
+  - 产物示例：`VideoParty-Portable-0.2.0.exe`
 
 ### 打包命令
 

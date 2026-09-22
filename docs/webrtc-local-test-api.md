@@ -27,8 +27,10 @@
   - 输入：`undefined`、`{ host, port }` 或 `stun:` 字符串
   - 输出：`{ host, port }`
   - 错误：非法 host / port 会抛出异常
-- `buildWebRTCIceServers(stunServer)`
-  - 输出：`[{ urls: ['stun:host:port'] }]`
+- `buildWebRTCIceServers(stunServers)`
+  - 输入：`undefined`、单个 `{ host, port }` / `stun:` 字符串，或它们的数组
+  - 输出：`[{ urls: ['stun:host:port'] }]`，按 URL 去重，非法条目跳过
+  - 不追加内置服务器：`STUN` 配置唯一来源是 Worker 下发值
 
 约束：
 

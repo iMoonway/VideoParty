@@ -1,6 +1,6 @@
 {
   "name": "videoparty",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "多人同步观影应用",
   "productName": "VideoParty",
   "main": "main.js",

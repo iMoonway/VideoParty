@@ -24,10 +24,10 @@ test('POST /api/rooms creates a room through the matching durable object', async
               success: true,
               roomId,
               hostToken: 'host-token',
-              stunServer: {
+              stunServers: [{
                 host: 'stun.cloudflare.com',
                 port: 3478
-              }
+              }]
             };
           }
         };
@@ -40,10 +40,10 @@ test('POST /api/rooms creates a room through the matching durable object', async
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
       password: 'secret-pass',
-      stunServer: {
+      stunServers: [{
         host: 'stun.example.com',
         port: 1234
-      }
+      }]
     })
   }), env);
 
@@ -52,19 +52,19 @@ test('POST /api/rooms creates a room through the matching durable object', async
   assert.deepEqual(createPayload, {
     roomId: 'room-123',
     password: 'secret-pass',
-    stunServer: {
+    stunServers: [{
       host: 'stun.example.com',
       port: 1234
-    }
+    }]
   });
   assert.deepEqual(await readJson(response), {
     success: true,
     roomId: 'room-123',
     hostToken: 'host-token',
-    stunServer: {
+    stunServers: [{
       host: 'stun.cloudflare.com',
       port: 3478
-    }
+    }]
   });
 });
 
@@ -85,10 +85,10 @@ test('POST /api/rooms uses a caller-provided roomId when present', async () => {
               success: true,
               roomId,
               hostToken: 'host-token',
-              stunServer: {
+              stunServers: [{
                 host: 'stun.cloudflare.com',
                 port: 3478
-              }
+              }]
             };
           }
         };
@@ -110,16 +110,16 @@ test('POST /api/rooms uses a caller-provided roomId when present', async () => {
   assert.deepEqual(createPayload, {
     roomId: 'custom-room',
     password: 'secret-pass',
-    stunServer: undefined
+    stunServers: undefined
   });
   assert.deepEqual(await readJson(response), {
     success: true,
     roomId: 'custom-room',
     hostToken: 'host-token',
-    stunServer: {
+    stunServers: [{
       host: 'stun.cloudflare.com',
       port: 3478
-    }
+    }]
   });
 });
 

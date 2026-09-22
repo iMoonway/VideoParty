@@ -1,4 +1,4 @@
-import { normalizeStunServerInput } from './stun-config.js';
+import { normalizeStunServerList } from './stun-config.js';
 import { initializeRoomLifecycle } from './room-lifecycle.js';
 
 const textEncoder = new TextEncoder();
@@ -25,7 +25,7 @@ export async function createRoomRecord(options) {
     createdAt: options.createdAt,
     hostToken: options.hostToken || randomToken(),
     passwordHash: await sha256Hex(password),
-    stunServer: normalizeStunServerInput(options.stunServer),
+    stunServers: normalizeStunServerList(options.stunServers),
     maxAudience: options.maxAudience || DEFAULT_MAX_AUDIENCE,
     audienceSessions: [],
     ...initializeRoomLifecycle(options.createdAt)

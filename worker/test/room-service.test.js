@@ -7,15 +7,16 @@ import {
   findPeerByToken,
   verifyRoomPassword
 } from '../src/room-service.js';
+import { DEFAULT_STUN_SERVERS } from '../src/stun-config.js';
 
 test('createRoomRecord stores normalized STUN config and hashed password', async () => {
   const record = await createRoomRecord({
     roomId: 'room-1',
     password: 'secret-pass',
-    stunServer: {
+    stunServers: [{
       host: 'stun.example.com',
       port: 1234
-    },
+    }],
     createdAt: 12345,
     hostToken: 'host-token'
   });
@@ -23,10 +24,10 @@ test('createRoomRecord stores normalized STUN config and hashed password', async
   assert.equal(record.roomId, 'room-1');
   assert.equal(record.createdAt, 12345);
   assert.equal(record.hostToken, 'host-token');
-  assert.deepEqual(record.stunServer, {
+  assert.deepEqual(record.stunServers, [{
     host: 'stun.example.com',
     port: 1234
-  });
+  }]);
   assert.deepEqual(findPeerByToken(record, 'host-token'), {
     role: 'host',
     peerId: 'host',
@@ -37,7 +38,7 @@ test('createRoomRecord stores normalized STUN config and hashed password', async
   assert.equal(await verifyRoomPassword(record, 'wrong-pass'), false);
 }, { concurrency: false });
 
-test('createRoomRecord uses default Cloudflare STUN config', async () => {
+test('createRoomRecord uses the default STUN server list', async () => {
   const record = await createRoomRecord({
     roomId: 'room-2',
     password: '',
@@ -45,10 +46,7 @@ test('createRoomRecord uses default Cloudflare STUN config', async () => {
     hostToken: 'room-2-host'
   });
 
-  assert.deepEqual(record.stunServer, {
-    host: 'stun.cloudflare.com',
-    port: 3478
-  });
+  assert.deepEqual(record.stunServers, DEFAULT_STUN_SERVERS);
   assert.equal(await verifyRoomPassword(record, ''), true);
 });
 

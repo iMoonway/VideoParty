@@ -22,7 +22,7 @@ export function buildRoomRegistryEntry(room) {
     lastActivityAt: room.lastActivityAt,
     expiresAt: room.expiresAt,
     closedAt: room.closedAt,
-    stunServer: room.stunServer,
+    stunServers: room.stunServers,
     maxAudience: room.maxAudience,
     audienceCount: audienceSessions.length,
     connectedAudienceCount,

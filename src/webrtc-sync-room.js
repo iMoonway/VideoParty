@@ -141,7 +141,7 @@ function createWebRTCSyncRoom(options = {}) {
   let roomId = null;
   let peerId = null;
   let localFileHash = null;
-  let stunServer = null;
+  let stunServers = null;
   let manualClose = false;
   let joinState = null;
   let clientVerified = false;
@@ -223,7 +223,7 @@ function createWebRTCSyncRoom(options = {}) {
     roomId = null;
     peerId = null;
     localFileHash = null;
-    stunServer = null;
+    stunServers = null;
     signalServerUrl = null;
     signalToken = null;
     clientVerified = false;
@@ -389,7 +389,7 @@ function createWebRTCSyncRoom(options = {}) {
           roomId,
           role: 'audience',
           peerId,
-          stunServer
+          stunServers
         });
         return;
       }
@@ -406,9 +406,25 @@ function createWebRTCSyncRoom(options = {}) {
     };
   }
 
+  /**
+   * 取出 Worker 下发的 STUN 配置并统一成数组。
+   *
+   * 新 Worker 下发 `stunServers` 数组；旧 Worker 只下发单个 `stunServer` 对象。
+   * 这里一并兼容，保证内部表示始终是数组（或 null）。
+   */
+  function normalizeAnnouncedStunServers(result) {
+    const announced = result ? (result.stunServers || result.stunServer) : null;
+
+    if (!announced) {
+      return null;
+    }
+
+    return Array.isArray(announced) ? announced : [announced];
+  }
+
   function createPeerConnectionConfig() {
     return {
-      iceServers: buildWebRTCIceServers(stunServer)
+      iceServers: buildWebRTCIceServers(stunServers)
     };
   }
 
@@ -657,7 +673,7 @@ function createWebRTCSyncRoom(options = {}) {
       role = 'host';
       roomId = result.roomId;
       localFileHash = payload.localFileHash;
-      stunServer = result.stunServer;
+      stunServers = normalizeAnnouncedStunServers(result);
       signalServerUrl = serverUrl;
       signalToken = result.hostToken;
 
@@ -666,7 +682,7 @@ function createWebRTCSyncRoom(options = {}) {
       return {
         roomId,
         role: 'host',
-        stunServer
+        stunServers
       };
     },
 
@@ -694,7 +710,7 @@ function createWebRTCSyncRoom(options = {}) {
       roomId = result.roomId;
       peerId = result.peerId;
       localFileHash = payload.localFileHash;
-      stunServer = result.stunServer;
+      stunServers = normalizeAnnouncedStunServers(result);
       clientVerified = false;
       signalServerUrl = serverUrl;
       signalToken = result.peerToken;
